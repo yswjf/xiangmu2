@@ -167,21 +167,23 @@ class ResolverAgent(Agent):
         if not source or not source.get("order_ids"):
             return [self._notify(anomaly, "车辆延误但没有可改派的订单")]
         order_ids = [str(item) for item in source.get("order_ids", [])]
-        target = self._find_target(assignments, vehicles, target_vehicle, order_ids)
-        if target is None:
+        moves = self._plan_redistribution(assignments, vehicles, target_vehicle, order_ids)
+        if not moves:
             return [self._notify(anomaly, f"车辆 {target_vehicle} 延误，无其他车辆可改派，先通知客户")]
+        targets = "、".join(move["to_vehicle"] for move in moves)
         return [
             self._build_action(
                 anomaly,
                 action_type="reassign",
                 params={
                     "from_vehicle": target_vehicle,
-                    "to_vehicle": target,
-                    "order_ids": order_ids,
+                    "to_vehicle": moves[0]["to_vehicle"],
+                    "order_ids": [oid for move in moves for oid in move["order_ids"]],
+                    "moves": moves,
                 },
                 rationale=(
                     f"车辆 {target_vehicle} 预计送达时间超出订单时间窗，"
-                    f"将其承接的 {len(order_ids)} 条订单改派给车辆 {target}"
+                    f"将其承接的 {len(order_ids)} 条订单改派给车辆 {targets}"
                 ),
             )
         ]

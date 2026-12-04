@@ -12,6 +12,11 @@ logger = get_logger(__name__)
 #: 需要聚合的路由模块，按契约顺序排列
 ROUTER_MODULES: tuple[tuple[str, str], ...] = (
     ("app.api.v1.health", "router"),
+    ("app.api.v1.scenario", "router"),
+    ("app.api.v1.dispatch", "router"),
+    ("app.api.v1.anomaly", "router"),
+    ("app.api.v1.human", "router"),
+    ("app.api.v1.eval", "router"),
 )
 
 api_router = APIRouter()

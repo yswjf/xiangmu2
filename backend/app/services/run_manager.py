@@ -92,6 +92,7 @@ class RunHandle:
     decision: dict | None = None
     decision_event: threading.Event = field(default_factory=threading.Event)
     outcome: RunOutcome | None = None
+    context: HarnessContext | None = None
     status: str = "pending"
     error: str = ""
 
@@ -128,6 +129,7 @@ class RunManager:
             llm=AgentLLM(),
             harness_enabled=harness_enabled,
         )
+        handle.context = context
         handle.events.append(
             {
                 "type": "run_started",

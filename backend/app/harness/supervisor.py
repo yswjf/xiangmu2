@@ -488,10 +488,11 @@ class Supervisor:
             run_id = self.ctx.run_id
             with session_factory() as session:
                 if name == "order_parser":
+                    session.query(Order).filter(Order.run_id == run_id).delete(synchronize_session=False)
                     for item in result.writes.get("orders", []):
                         session.add(
                             Order(
-                                id=f"{run_id[:12]}-{item.get('id')}",
+                                id=f"{run_id}-{item.get('id')}",
                                 run_id=run_id,
                                 customer=str(item.get("customer", "")),
                                 pickup_node=str(item.get("pickup_node", "")),
@@ -506,10 +507,11 @@ class Supervisor:
                             )
                         )
                 elif name == "dispatcher":
+                    session.query(Vehicle).filter(Vehicle.run_id == run_id).delete(synchronize_session=False)
                     for vehicle in self.ctx.read("vehicles") or []:
                         session.add(
                             Vehicle(
-                                id=f"{run_id[:12]}-{vehicle.get('id')}",
+                                id=f"{run_id}-{vehicle.get('id')}",
                                 run_id=run_id,
                                 capacity_kg=float(vehicle.get("capacity_kg", 0.0) or 0.0),
                                 speed_kmh=float(vehicle.get("speed_kmh", 0.0) or 0.0),
@@ -524,6 +526,7 @@ class Supervisor:
                             )
                         )
                 elif name == "router":
+                    session.query(Route).filter(Route.run_id == run_id).delete(synchronize_session=False)
                     for item in result.writes.get("routes", []):
                         session.add(
                             Route(
@@ -549,6 +552,9 @@ class Supervisor:
                         row.total_duration = float(estimate.get("total_duration_h", 0.0) or 0.0)
                         row.cost = float((estimate.get("cost") or {}).get("total", 0.0) or 0.0)
                 elif name == "anomaly_detector":
+                    session.query(AnomalyEvent).filter(AnomalyEvent.run_id == run_id).delete(
+                        synchronize_session=False
+                    )
                     for item in result.writes.get("anomalies", []):
                         session.add(
                             AnomalyEvent(
