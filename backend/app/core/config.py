@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     llm_mock_enabled: bool = True
 
     # ---------- 业务阈值 ----------
+    # 车辆出班时刻（小时），所有路线以此为起点推算 ETA
+    shift_start_hour: float = 8.0
     # 载重校验缓冲（kg）：实际装载不得超过 容量 - 缓冲
     capacity_buffer_kg: float = 0.0
     # 时间窗缓冲（分钟）：允许超出时间窗的宽限

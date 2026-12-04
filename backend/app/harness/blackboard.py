@@ -30,19 +30,24 @@ class BlackboardConflict(BlackboardError):
     """写入冲突（版本不匹配或被他人占用）。"""
 
 
-#: key 的归属：key -> 允许写入的 writer
-KEY_OWNERS: dict[str, str] = {
-    "orders_raw": "scenario_loader",
-    "nodes": "scenario_loader",
-    "vehicles": "scenario_loader",
-    "orders": "order_parser",
-    "assignments": "dispatcher",
-    "routes": "router",
-    "estimates": "eta_estimator",
-    "anomalies": "anomaly_detector",
-    "actions": "resolver",
-    "report": "reporter",
-    "grounding": "supervisor",
+#: key 的归属：key -> 允许写入的 writer 列表
+KEY_OWNERS: dict[str, tuple[str, ...]] = {
+    "orders_raw": ("scenario_loader",),
+    "nodes": ("scenario_loader",),
+    "vehicles": ("scenario_loader",),
+    "anomaly_plan": ("scenario_loader", "supervisor"),
+    "orders": ("order_parser",),
+    "assignments": ("dispatcher", "supervisor"),
+    "dispatch_summary": ("dispatcher",),
+    "routes": ("router", "supervisor"),
+    "estimates": ("eta_estimator",),
+    "anomalies": ("anomaly_detector",),
+    "actions": ("resolver", "supervisor"),
+    "actions_summary": ("resolver", "supervisor"),
+    "handled_anomalies": ("supervisor",),
+    "human_feedback": ("supervisor",),
+    "report": ("reporter",),
+    "grounding": ("supervisor",),
 }
 
 #: 标识符模式，用于收集已知 ID
@@ -63,24 +68,27 @@ class Entry:
 class Blackboard:
     """共享状态容器。"""
 
-    def __init__(self, owners: dict[str, str] | None = None) -> None:
+    def __init__(self, owners: dict[str, tuple[str, ...] | str] | None = None) -> None:
         """构造黑板。
 
         :param owners: key 归属表，缺省用 :data:`KEY_OWNERS`
         """
-        self.owners: dict[str, str] = dict(owners or KEY_OWNERS)
+        raw = owners or KEY_OWNERS
+        self.owners: dict[str, tuple[str, ...]] = {
+            key: (value if isinstance(value, tuple) else (value,)) for key, value in raw.items()
+        }
         self._entries: dict[str, Entry] = {}
         self._version = 0
 
     # ---------- 读写 ----------
 
-    def owner(self, key: str) -> str:
-        """返回 key 的归属 agent。
+    def owner(self, key: str) -> tuple[str, ...]:
+        """返回 key 的归属 agent 列表。
 
         :param key: 键名
-        :return: 归属 agent 名，未登记的 key 返回空串
+        :return: 归属 agent 名元组，未登记的 key 返回空元组
         """
-        return self.owners.get(key, "")
+        return self.owners.get(key, ())
 
     def read(self, key: str, default: Any = None) -> Any:
         """读取一个键。
@@ -103,17 +111,19 @@ class Blackboard:
         :raises WritePermissionError: 越权写入
         :raises BlackboardConflict: 版本冲突
         """
-        expected_owner = self.owners.get(key)
-        if expected_owner is None:
+        expected_owners = self.owners.get(key)
+        if expected_owners is None:
             raise WritePermissionError(f"未登记的键：{key}")
-        if writer != expected_owner:
-            raise WritePermissionError(f"{writer} 无权写入 {key}（归属：{expected_owner}）")
+        if writer not in expected_owners:
+            raise WritePermissionError(
+                f"{writer} 无权写入 {key}（归属：{', '.join(expected_owners)}）"
+            )
         current = self._entries.get(key)
         if current is not None and expected_version is not None and current.version != expected_version:
             raise BlackboardConflict(
                 f"{key} 版本冲突：当前 {current.version}，期望 {expected_version}（写入者 {current.writer}）"
             )
-        if current is not None and current.writer != writer:
+        if current is not None and current.writer not in expected_owners:
             raise BlackboardConflict(f"{key} 已被 {current.writer} 占用")
         self._version += 1
         stamp = datetime.now().isoformat(timespec="seconds")
@@ -201,10 +211,12 @@ class Blackboard:
                 collected.append(float(value))
                 return
             if isinstance(value, dict):
+                collected.append(float(len(value)))
                 for item in value.values():
                     walk(item)
                 return
             if isinstance(value, (list, tuple)):
+                collected.append(float(len(value)))
                 for item in value:
                     walk(item)
 

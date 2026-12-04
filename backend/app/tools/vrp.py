@@ -10,7 +10,7 @@ from typing import Protocol
 
 from app.core.logging import get_logger
 from app.harness.tool_registry import tool
-from app.schemas.tools import StopSpec, VrpReassignParams, VrpSolveParams
+from app.schemas.tools import EtaEstimateParams, StopSpec, VrpReassignParams, VrpSolveParams
 from app.tools.eta import estimate_route
 from app.tools.graph import get_network
 
@@ -148,12 +148,20 @@ def solve(params: VrpSolveParams) -> dict:
     """
     network = get_network()
     solver = get_solver(params.solver)
-    sequence = solver.solve(params.start_node, list(params.stops), network.distance)
+    slots = list(params.stops)
+    node_of: dict[str, str] = {}
+    if params.stop_nodes and len(params.stop_nodes) == len(slots):
+        node_of = dict(zip(slots, params.stop_nodes))
+
+    def slot_distance(a: str, b: str) -> int:
+        return network.distance(node_of.get(a, a), node_of.get(b, b))
+
+    sequence = solver.solve(params.start_node, slots, slot_distance)
     return {
         "solver": solver.name,
         "start_node": params.start_node,
         "stops": sequence,
-        "total_distance_km": _tour_length(sequence, params.start_node, network.distance),
+        "total_distance_km": _tour_length(sequence, params.start_node, slot_distance),
     }
 
 
@@ -201,7 +209,7 @@ def check_reassign(params: VrpReassignParams, network=None) -> dict:
             speed_kmh=params.speed_kmh or 30.0,
             start_node=params.start_node,
             stops=stops,
-            start_hour=float(orders[0].get("tw_start", 8.0)) if orders else 8.0,
+            start_hour=params.start_hour,
         ),
         network=network,
     )

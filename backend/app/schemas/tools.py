@@ -25,7 +25,11 @@ class VrpSolveParams(BaseModel):
     """路径求解参数。"""
 
     start_node: str = Field(min_length=1, description="起点节点 ID")
-    stops: list[str] = Field(default_factory=list, description="需要访问的站点节点 ID 序列")
+    stops: list[str] = Field(default_factory=list, description="站点标识序列（可以是站点槽位）")
+    stop_nodes: list[str] = Field(
+        default_factory=list,
+        description="与 stops 一一对应的真实节点 ID；为空时把 stops 当作节点 ID",
+    )
     solver: str = Field(default="greedy_2opt", description="求解器名称（可插拔）")
 
 
@@ -38,6 +42,7 @@ class VrpReassignParams(BaseModel):
     start_node: str = Field(default="", description="车辆起始节点")
     orders: list[dict] = Field(default_factory=list, description="订单列表，含 pickup/delivery/weight/tw_end")
     buffer_min: float = Field(default=0.0, description="时间窗缓冲（分钟）")
+    start_hour: float = Field(default=8.0, description="出班时刻（小时）")
 
 
 class StopSpec(BaseModel):

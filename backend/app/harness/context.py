@@ -36,6 +36,7 @@ class HarnessContext:
     tool_calls: list[ToolCall] = field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    last_violations: list[str] = field(default_factory=list)
 
     # ---------- 黑板 ----------
 
