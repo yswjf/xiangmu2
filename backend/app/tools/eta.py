@@ -1,0 +1,101 @@
+"""ETA 估算：距离 / 速度 + 站点服务时长，并判定时间窗违约。
+
+所有时间与里程均由代码计算，大模型只负责解释。
+"""
+from __future__ import annotations
+
+from app.core.logging import get_logger
+from app.harness.tool_registry import tool
+from app.schemas.tools import EtaEstimateParams
+from app.tools.graph import get_network
+
+logger = get_logger(__name__)
+
+
+def format_hour(hour: float) -> str:
+    """把小时数格式化为 ``HH:MM``。
+
+    :param hour: 小时（可含小数）
+    :return: 形如 ``14:30`` 的时间字符串
+    """
+    total_minutes = int(round(float(hour) * 60))
+    day_offset = total_minutes // (24 * 60)
+    minutes = total_minutes % (24 * 60)
+    stamp = f"{minutes // 60:02d}:{minutes % 60:02d}"
+    return f"{stamp}" if day_offset == 0 else f"{stamp}(+{day_offset})"
+
+
+def estimate_route(params: EtaEstimateParams, network=None) -> dict:
+    """按行驶顺序计算每个站点的到达时刻。
+
+    :param params: 估算参数
+    :param network: 可选的路网对象，缺省使用全局路网
+    :return: 站点到达时刻、里程与违约情况
+    """
+    network = network or get_network()
+    cursor = params.start_hour
+    previous = params.start_node
+    stops: list[dict] = []
+    total_distance = 0.0
+    total_service = 0.0
+    late_stops: list[dict] = []
+
+    for index, stop in enumerate(params.stops):
+        leg = max(0, network.distance(previous, stop.node))
+        travel_hours = leg / params.speed_kmh if params.speed_kmh > 0 else 0.0
+        arrival = cursor + travel_hours
+        late_min = 0.0
+        if stop.kind == "delivery" and stop.tw_end > 0:
+            late_min = max(0.0, (arrival - stop.tw_end) * 60.0)
+        item = {
+            "index": index,
+            "node": stop.node,
+            "node_name": network.node_name(stop.node),
+            "order_id": stop.order_id,
+            "kind": stop.kind,
+            "leg_distance_km": leg,
+            "arrival_hour": round(arrival, 3),
+            "arrival_text": format_hour(arrival),
+            "tw_end": stop.tw_end,
+            "late_min": round(late_min, 1),
+        }
+        if late_min > 0:
+            item["late"] = True
+            late_stops.append(item)
+        stops.append(item)
+        total_distance += leg
+        total_service += stop.service_min
+        cursor = arrival + stop.service_min / 60.0
+        previous = stop.node
+
+    duration_h = total_distance / params.speed_kmh if params.speed_kmh > 0 else 0.0
+    return {
+        "vehicle_id": params.vehicle_id,
+        "start_node": params.start_node,
+        "stops": stops,
+        "total_distance_km": round(total_distance, 2),
+        "total_duration_h": round(duration_h, 3),
+        "total_service_h": round(total_service / 60.0, 3),
+        "finish_hour": round(cursor, 3),
+        "finish_text": format_hour(cursor),
+        "late_stops": late_stops,
+        "late_count": len(late_stops),
+        "max_late_min": max((item["late_min"] for item in late_stops), default=0.0),
+    }
+
+
+@tool(
+    name="eta.estimate",
+    description="根据路线与车辆速度计算每个站点的到达时刻、里程与时间窗违约",
+    params_model=EtaEstimateParams,
+)
+def estimate(params: EtaEstimateParams) -> dict:
+    """ETA 估算工具。
+
+    :param params: 估算参数
+    :return: 估算结果
+    """
+    return estimate_route(params)
+
+
+__all__ = ["estimate_route", "estimate", "format_hour"]

@@ -1,0 +1,320 @@
+"""工具层单元测试：验证数值计算的正确性（不依赖数据库与模型）。"""
+from __future__ import annotations
+
+import math
+
+from app.schemas.tools import CapacityParams, EtaEstimateParams, GroundingParams, StopSpec
+from app.tools import rules as rules_tool
+from app.tools import validators
+from app.tools.cost import calc_cost
+from app.tools.eta import estimate_route, format_hour
+from app.tools.graph import RoadNetwork
+from app.tools.vrp import GreedyTwoOptSolver, two_opt
+
+#: 用于精确断言的小路网：A-B-C-D
+SMALL_GRAPH = {
+    "nodes": [
+        {"id": "A", "name": "甲仓", "x": 0, "y": 0},
+        {"id": "B", "name": "乙仓", "x": 10, "y": 0},
+        {"id": "C", "name": "丙仓", "x": 20, "y": 0},
+        {"id": "D", "name": "丁仓", "x": 25, "y": 0},
+    ],
+    "edges": [
+        {"from": "A", "to": "B", "distance": 10},
+        {"from": "B", "to": "C", "distance": 10},
+        {"from": "A", "to": "C", "distance": 25},
+        {"from": "C", "to": "D", "distance": 5},
+    ],
+}
+
+
+# ---------- 路网与最短路 ----------
+
+
+def test_shortest_path_prefers_cheaper_multi_hop_route():
+    network = RoadNetwork(SMALL_GRAPH)
+    path, distance = network.shortest_path("A", "C")
+    assert distance == 20
+    assert path == ["A", "B", "C"]
+
+
+def test_distance_is_symmetric_and_zero_on_self():
+    network = RoadNetwork(SMALL_GRAPH)
+    assert network.distance("A", "D") == 25
+    assert network.distance("D", "A") == 25
+    assert network.distance("A", "A") == 0
+
+
+def test_unknown_node_distance_is_negative():
+    network = RoadNetwork(SMALL_GRAPH)
+    assert network.distance("A", "ZZ") == -1
+
+
+def test_distance_matrix_is_symmetric():
+    network = RoadNetwork(SMALL_GRAPH)
+    matrix = network.distance_matrix(["A", "B", "C", "D"])
+    for source in matrix:
+        for target in matrix[source]:
+            assert matrix[source][target] == matrix[target][source]
+
+
+def test_real_network_is_connected():
+    from app.tools.graph import get_network
+
+    network = get_network()
+    assert len(network.nodes) >= 20
+    matrix = network.distance_matrix(list(network.nodes))
+    for source, row in matrix.items():
+        for target, value in row.items():
+            assert value >= 0, f"{source}->{target} 不连通"
+
+
+# ---------- VRP 求解 ----------
+
+
+def test_greedy_solver_returns_all_stops_once():
+    network = RoadNetwork(SMALL_GRAPH)
+    solver = GreedyTwoOptSolver()
+    stops = ["D", "C", "B"]
+    sequence = solver.solve("A", list(stops), network.distance)
+    assert sorted(sequence) == sorted(stops)
+    assert len(sequence) == len(set(sequence))
+
+
+def test_two_opt_does_not_change_the_stop_set():
+    network = RoadNetwork(SMALL_GRAPH)
+    sequence = ["B", "D", "C"]
+    optimized = two_opt(sequence, "A", network.distance)
+    assert sorted(optimized) == sorted(sequence)
+
+
+def test_two_opt_shortens_tour_length():
+    network = RoadNetwork(SMALL_GRAPH)
+
+    def tour(seq: list[str]) -> int:
+        total = network.distance("A", seq[0])
+        for i in range(len(seq) - 1):
+            total += network.distance(seq[i], seq[i + 1])
+        return total + network.distance(seq[-1], "A")
+
+    before = tour(["B", "D", "C"])
+    after = tour(two_opt(["B", "D", "C"], "A", network.distance))
+    assert after <= before
+
+
+def test_two_opt_finds_optimal_for_small_instance():
+    network = RoadNetwork(SMALL_GRAPH)
+    optimized = two_opt(["D", "C", "B"], "A", network.distance)
+    # A-B-C-D-A 的总长为 10+10+5+25=50，优于其他排列
+    total = network.distance("A", optimized[0])
+    for i in range(len(optimized) - 1):
+        total += network.distance(optimized[i], optimized[i + 1])
+    total += network.distance(optimized[-1], "A")
+    assert total == 50
+
+
+# ---------- ETA ----------
+
+
+def test_eta_accumulates_distance_speed_and_service_time():
+    stops = [
+        StopSpec(node="B", order_id="O1", kind="pickup", service_min=10),
+        StopSpec(node="C", order_id="O1", kind="delivery", tw_end=20.0, service_min=10),
+    ]
+    result = estimate_route(
+        EtaEstimateParams(
+            vehicle_id="V01",
+            speed_kmh=30.0,
+            start_node="A",
+            stops=stops,
+            start_hour=8.0,
+        ),
+        network=RoadNetwork(SMALL_GRAPH),
+    )
+    # A->B 10km / 30km/h = 0.3333h -> 8:20
+    assert math.isclose(result["stops"][0]["arrival_hour"], 8 + 10 / 30, abs_tol=0.001)
+    # B 站服务 10 分钟后再走 10km -> 8:20 + 10 分钟 + 20 分钟 = 8:50
+    assert math.isclose(result["stops"][1]["arrival_hour"], 8 + 10 / 30 + 10 / 60 + 10 / 30, abs_tol=0.001)
+    assert result["total_distance_km"] == 20
+    assert result["late_count"] == 0
+
+
+def test_eta_flags_late_delivery():
+    stops = [
+        StopSpec(node="B", order_id="O1", kind="pickup", service_min=10),
+        StopSpec(node="C", order_id="O1", kind="delivery", tw_end=8.5, service_min=10),
+    ]
+    result = estimate_route(
+        EtaEstimateParams(
+            vehicle_id="V01",
+            speed_kmh=30.0,
+            start_node="A",
+            stops=stops,
+            start_hour=8.0,
+        ),
+        network=RoadNetwork(SMALL_GRAPH),
+    )
+    assert result["late_count"] == 1
+    assert result["max_late_min"] > 0
+
+
+def test_format_hour():
+    assert format_hour(8.5) == "08:30"
+    assert format_hour(14.0) == "14:00"
+
+
+# ---------- 成本 ----------
+
+
+def test_cost_breakdown_matches_formula():
+    result = calc_cost(distance_km=100.0, duration_h=2.0, load_kg=500.0, anomaly_count=1)
+    assert math.isclose(result["distance_cost"], 100.0 * 2.4, rel_tol=1e-9)
+    assert math.isclose(result["labor_cost"], 2.0 * 45.0, rel_tol=1e-9)
+    assert math.isclose(result["penalty"], 120.0, rel_tol=1e-9)
+    assert math.isclose(result["total"], 240.0 + 90.0 + 120.0, rel_tol=1e-9)
+
+
+# ---------- 校验器 ----------
+
+
+def test_check_capacity_flags_overload():
+    ok = validators.check_capacity(1000.0, 800.0)
+    assert ok["ok"] is True
+    bad = validators.check_capacity(1000.0, 1200.0)
+    assert bad["ok"] is False
+    assert "超过上限" in bad["violation"]
+
+
+def test_check_capacity_respects_buffer():
+    result = validators.check_capacity(1000.0, 990.0, buffer_kg=50.0)
+    assert result["ok"] is False
+    assert result["limit_kg"] == 950.0
+
+
+def test_check_window_detects_violations():
+    stops = [
+        {"order_id": "O1", "arrival_hour": 9.0, "tw_end": 8.0},
+        {"order_id": "O2", "arrival_hour": 7.0, "tw_end": 8.0},
+    ]
+    result = validators.check_window(stops, buffer_min=0)
+    assert result["ok"] is False
+    assert result["violation_count"] == 1
+    assert result["violations"][0]["order_id"] == "O1"
+
+
+def test_check_window_buffer_absorbs_small_delay():
+    stops = [{"order_id": "O1", "arrival_hour": 8.1, "tw_end": 8.0}]
+    assert validators.check_window(stops, buffer_min=15)["ok"] is True
+
+
+def test_extract_numbers_ignores_identifiers_dates_and_times():
+    text = "车辆 V03 从 N12 出发，2026-12-04 09:30 送达，载重 750 公斤。"
+    numbers = validators.extract_numbers(text, ["V03", "N12"])
+    assert numbers == [750.0]
+
+
+def test_grounding_check_accepts_known_values():
+    result = validators.grounding_check("本次运输 120 公里，耗时 3 小时。", [120.0, 3.0])
+    assert result["ok"] is True
+    assert result["checked"] == 2
+
+
+def test_grounding_check_rejects_fabricated_value():
+    result = validators.grounding_check("本次运输 999 公里。", [120.0, 3.0])
+    assert result["ok"] is False
+    assert result["violations"][0]["value"] == 999.0
+
+
+def test_grounding_check_tolerates_rounding():
+    assert validators.grounding_check("约 12.3 公里", [12.34])["ok"] is True
+
+
+def test_check_identifiers_flags_fake_ids():
+    result = validators.check_identifiers("由 V99 负责 N88 的订单", ["V01", "N12"])
+    assert result["ok"] is False
+    assert "V99" in result["unknown_identifiers"]
+    assert "N88" in result["unknown_identifiers"]
+
+
+def test_check_identifiers_accepts_real_ids():
+    result = validators.check_identifiers("由 V01 前往 N12", ["V01", "N12"])
+    assert result["ok"] is True
+
+
+# ---------- 异常规则 ----------
+
+
+def test_rules_detect_overload():
+    events = rules_tool.check_rules(
+        {"id": "V01", "capacity_kg": 1000.0, "load_kg": 1300.0}, {}, {}
+    )
+    assert any(event["type"] == "overload" for event in events)
+
+
+def test_rules_detect_capacity_surge():
+    events = rules_tool.check_rules(
+        {"id": "V01", "capacity_kg": 1000.0, "load_kg": 950.0}, {}, {}
+    )
+    types = [event["type"] for event in events]
+    assert "capacity_surge" in types
+    assert "overload" not in types
+
+
+def test_rules_detect_delay_from_estimate():
+    estimate = {"max_late_min": 45.0, "late_stops": [{"order_id": "O1", "late_min": 45.0}]}
+    events = rules_tool.check_rules({"id": "V01", "capacity_kg": 1000.0, "load_kg": 100.0}, {}, estimate)
+    delay = next(event for event in events if event["type"] == "delay")
+    assert delay["severity"] == "medium"
+
+
+def test_rules_include_injected_event():
+    events = rules_tool.check_rules(
+        {"id": "V02", "capacity_kg": 1000.0, "load_kg": 100.0},
+        {"order_ids": ["O1"]},
+        {},
+        {"type": "vehicle_breakdown", "target": "V02", "params": {}},
+    )
+    breakdown = next(event for event in events if event["type"] == "vehicle_breakdown")
+    assert breakdown["severity"] == "high"
+    assert breakdown["details"]["injected"] is True
+
+
+# ---------- 工具注册表 ----------
+
+
+def test_tool_registry_whitelist_and_validation():
+    from app.harness.tool_registry import TOOL_REGISTRY
+    from app.tools import cost  # noqa: F401  触发注册
+
+    names = TOOL_REGISTRY.names()
+    assert "vrp.solve" in names
+    assert "validators.check_capacity" in names
+
+    bad = TOOL_REGISTRY.call("not.a.tool", {})
+    assert bad.ok is False
+    assert "工具不存在" in bad.error
+
+    invalid = TOOL_REGISTRY.call("validators.check_capacity", {"capacity_kg": -5})
+    assert invalid.ok is False
+    assert "参数校验失败" in invalid.error
+
+    good = TOOL_REGISTRY.call(
+        "validators.check_capacity", CapacityParams(vehicle_id="V01", capacity_kg=1000, load_kg=900).model_dump()
+    )
+    assert good.ok is True
+    assert good.value["ok"] is True
+
+
+def test_tool_registry_records_calls():
+    from app.harness.tool_registry import TOOL_REGISTRY
+    from app.tools import cost  # noqa: F401  触发注册
+
+    recorded: list = []
+    TOOL_REGISTRY.call(
+        "cost.calc",
+        {"distance_km": 10, "duration_h": 1, "load_kg": 100},
+        recorder=recorded.append,
+    )
+    assert len(recorded) == 1
+    assert recorded[0].name == "cost.calc"
+    assert recorded[0].ok is True

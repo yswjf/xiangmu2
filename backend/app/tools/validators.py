@@ -1,0 +1,222 @@
+"""硬约束校验：载重、时间窗、标识符真实性与数值接地性。
+
+这些校验是 Guardrails 的执行体，全部是确定性函数。
+"""
+from __future__ import annotations
+
+import re
+
+from app.core.logging import get_logger
+from app.harness.tool_registry import tool
+from app.schemas.tools import CapacityParams, GroundingParams, WindowParams
+
+logger = get_logger(__name__)
+
+#: 抽取数值
+NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?")
+
+#: 需要先剔除的时间与日期片段
+DATE_RE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}")
+TIME_RE = re.compile(r"\d{1,2}:\d{2}")
+
+#: 标识符模式（车辆 / 节点 / 订单）
+IDENTIFIER_RE = re.compile(r"\b(?:N\d{2,3}|V\d{2,3}|ORD-\d{3,6})\b")
+
+#: 疑似地点名（用于拦截编造的节点名）
+PLACE_RE = re.compile(r"[一-龥]{2,8}(?:仓|中转站|物流园|配送中心|货运站|货场)")
+
+#: 通用词，不参与地点名校验
+GENERIC_PLACES: frozenset[str] = frozenset(
+    {"配送中心", "调度中心", "仓库", "货场", "物流园", "中转站", "配送仓"}
+)
+
+
+def check_capacity(capacity_kg: float, load_kg: float, buffer_kg: float = 0.0) -> dict:
+    """校验载重是否超限。
+
+    :param capacity_kg: 车辆额定载重
+    :param load_kg: 实际装载重量
+    :param buffer_kg: 载重缓冲
+    :return: 校验结果
+    """
+    limit = max(0.0, capacity_kg - buffer_kg)
+    ok = load_kg <= limit + 1e-9
+    return {
+        "ok": ok,
+        "load_kg": round(load_kg, 1),
+        "capacity_kg": round(capacity_kg, 1),
+        "limit_kg": round(limit, 1),
+        "ratio": round(load_kg / capacity_kg, 3) if capacity_kg > 0 else 0.0,
+        "violation": "" if ok else f"装载 {load_kg:.0f}kg 超过上限 {limit:.0f}kg",
+    }
+
+
+def check_window(stops: list[dict], buffer_min: float = 0.0) -> dict:
+    """校验时间窗是否被违反。
+
+    :param stops: 站点列表，含 ``order_id`` / ``arrival_hour`` / ``tw_end``
+    :param buffer_min: 允许超出时间窗的宽限（分钟）
+    :return: 校验结果
+    """
+    violations: list[dict] = []
+    for stop in stops:
+        tw_end = float(stop.get("tw_end", 0.0) or 0.0)
+        arrival = float(stop.get("arrival_hour", 0.0) or 0.0)
+        if tw_end <= 0:
+            continue
+        late_min = (arrival - tw_end) * 60.0
+        if late_min > buffer_min + 1e-9:
+            violations.append(
+                {
+                    "order_id": stop.get("order_id", ""),
+                    "node": stop.get("node", ""),
+                    "late_min": round(late_min, 1),
+                    "arrival_hour": round(arrival, 3),
+                    "tw_end": tw_end,
+                }
+            )
+    return {
+        "ok": not violations,
+        "violations": violations,
+        "violation_count": len(violations),
+        "buffer_min": buffer_min,
+    }
+
+
+def extract_numbers(text: str, identifiers: list[str] | None = None) -> list[float]:
+    """从文本中抽取数值（先剔除标识符、日期与时刻）。
+
+    :param text: 待解析文本
+    :param identifiers: 已知标识符，出现即整体剔除，避免把 ``V03`` 里的 03 当成数字
+    :return: 数值列表
+    """
+    if not text:
+        return []
+    cleaned = text
+    for identifier in identifiers or []:
+        if identifier:
+            cleaned = cleaned.replace(identifier, " ")
+    cleaned = DATE_RE.sub(" ", cleaned)
+    cleaned = TIME_RE.sub(" ", cleaned)
+    return [float(match.group(0)) for match in NUMBER_RE.finditer(cleaned)]
+
+
+def grounding_check(
+    text: str,
+    grounded: list[float],
+    identifiers: list[str] | None = None,
+    abs_tolerance: float = 0.011,
+    rel_tolerance: float = 0.01,
+) -> dict:
+    """校验文本中的数值是否都能追溯到确定性工具输出。
+
+    :param text: 待校验文本（报告或客户话术）
+    :param grounded: 允许出现的数值集合
+    :param identifiers: 已知标识符
+    :param abs_tolerance: 绝对容差
+    :param rel_tolerance: 相对容差
+    :return: 校验结果
+    """
+    numbers = extract_numbers(text, identifiers)
+    allowed = [float(value) for value in grounded]
+    violations: list[dict] = []
+    matched = 0
+    for value in numbers:
+        hit = None
+        for candidate in allowed:
+            if abs(value - candidate) <= abs_tolerance:
+                hit = candidate
+                break
+            if abs(value - candidate) <= rel_tolerance * max(abs(candidate), 1.0):
+                hit = candidate
+                break
+        if hit is None:
+            violations.append({"value": value})
+        else:
+            matched += 1
+    return {
+        "ok": not violations,
+        "checked": len(numbers),
+        "grounded": matched,
+        "ratio": round(matched / len(numbers), 4) if numbers else 1.0,
+        "violations": violations,
+    }
+
+
+def check_identifiers(text: str, known_ids: list[str]) -> dict:
+    """校验文本中出现的标识符与地点名是否真实存在。
+
+    :param text: 待校验文本
+    :param known_ids: 已知标识符集合
+    :return: 校验结果
+    """
+    known = set(known_ids)
+    used = set(IDENTIFIER_RE.findall(text or ""))
+    unknown = sorted(item for item in used if item not in known)
+
+    unknown_places: list[str] = []
+    for match in PLACE_RE.findall(text or ""):
+        if match in GENERIC_PLACES or match in known:
+            continue
+        if any(match in name or name in match for name in known):
+            continue
+        unknown_places.append(match)
+    return {
+        "ok": not unknown and not unknown_places,
+        "unknown_identifiers": unknown,
+        "unknown_places": sorted(set(unknown_places)),
+    }
+
+
+@tool(
+    name="validators.check_capacity",
+    description="校验车辆装载是否超过额定载重",
+    params_model=CapacityParams,
+)
+def validate_capacity(params: CapacityParams) -> dict:
+    """载重校验工具。
+
+    :param params: 校验参数
+    :return: 校验结果
+    """
+    return check_capacity(params.capacity_kg, params.load_kg)
+
+
+@tool(
+    name="validators.check_window",
+    description="校验路线上各订单是否在时间窗内完成",
+    params_model=WindowParams,
+)
+def validate_window(params: WindowParams) -> dict:
+    """时间窗校验工具。
+
+    :param params: 校验参数
+    :return: 校验结果
+    """
+    return check_window(params.stops, params.buffer_min)
+
+
+@tool(
+    name="validators.check_grounding",
+    description="校验报告或话术中的每个数字都能追溯到确定性工具输出",
+    params_model=GroundingParams,
+)
+def validate_grounding(params: GroundingParams) -> dict:
+    """数值接地校验工具。
+
+    :param params: 校验参数
+    :return: 校验结果
+    """
+    return grounding_check(params.text, params.grounded, params.identifiers)
+
+
+__all__ = [
+    "check_capacity",
+    "check_window",
+    "check_identifiers",
+    "extract_numbers",
+    "grounding_check",
+    "validate_capacity",
+    "validate_window",
+    "validate_grounding",
+]
