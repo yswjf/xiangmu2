@@ -83,12 +83,12 @@ def check_window(stops: list[dict], buffer_min: float = 0.0) -> dict:
     }
 
 
-def extract_numbers(text: str, identifiers: list[str] | None = None) -> list[float]:
-    """从文本中抽取数值（先剔除标识符、日期与时刻）。
+def _number_tokens(text: str, identifiers: list[str] | None = None) -> list[tuple[float, int]]:
+    """抽取数值及其小数位数（先剔除标识符、日期与时刻）。
 
     :param text: 待解析文本
     :param identifiers: 已知标识符，出现即整体剔除，避免把 ``V03`` 里的 03 当成数字
-    :return: 数值列表
+    :return: ``(数值, 小数位数)`` 列表
     """
     if not text:
         return []
@@ -98,7 +98,22 @@ def extract_numbers(text: str, identifiers: list[str] | None = None) -> list[flo
             cleaned = cleaned.replace(identifier, " ")
     cleaned = DATE_RE.sub(" ", cleaned)
     cleaned = TIME_RE.sub(" ", cleaned)
-    return [float(match.group(0)) for match in NUMBER_RE.finditer(cleaned)]
+    tokens: list[tuple[float, int]] = []
+    for match in NUMBER_RE.finditer(cleaned):
+        raw = match.group(0)
+        decimals = len(raw.split(".")[1]) if "." in raw else 0
+        tokens.append((float(raw), decimals))
+    return tokens
+
+
+def extract_numbers(text: str, identifiers: list[str] | None = None) -> list[float]:
+    """从文本中抽取数值（先剔除标识符、日期与时刻）。
+
+    :param text: 待解析文本
+    :param identifiers: 已知标识符
+    :return: 数值列表
+    """
+    return [value for value, _ in _number_tokens(text, identifiers)]
 
 
 def grounding_check(
@@ -106,28 +121,30 @@ def grounding_check(
     grounded: list[float],
     identifiers: list[str] | None = None,
     abs_tolerance: float = 0.011,
-    rel_tolerance: float = 0.01,
 ) -> dict:
     """校验文本中的数值是否都能追溯到确定性工具输出。
+
+    判定规则：文本里数字的小数位数决定了允许的舍入精度——文本写 ``12.3``
+    则工具输出四舍五入到一位后必须等于 ``12.3``，写整数则四舍五入到整数后
+    必须相等。这样既允许正常的显示舍入，又不会把 ``999`` 误判成 ``1000``。
 
     :param text: 待校验文本（报告或客户话术）
     :param grounded: 允许出现的数值集合
     :param identifiers: 已知标识符
     :param abs_tolerance: 绝对容差
-    :param rel_tolerance: 相对容差
     :return: 校验结果
     """
-    numbers = extract_numbers(text, identifiers)
+    tokens = _number_tokens(text, identifiers)
     allowed = [float(value) for value in grounded]
     violations: list[dict] = []
     matched = 0
-    for value in numbers:
+    for value, decimals in tokens:
         hit = None
         for candidate in allowed:
             if abs(value - candidate) <= abs_tolerance:
                 hit = candidate
                 break
-            if abs(value - candidate) <= rel_tolerance * max(abs(candidate), 1.0):
+            if abs(round(candidate, decimals) - value) <= 1e-9:
                 hit = candidate
                 break
         if hit is None:
@@ -136,9 +153,9 @@ def grounding_check(
             matched += 1
     return {
         "ok": not violations,
-        "checked": len(numbers),
+        "checked": len(tokens),
         "grounded": matched,
-        "ratio": round(matched / len(numbers), 4) if numbers else 1.0,
+        "ratio": round(matched / len(tokens), 4) if tokens else 1.0,
         "violations": violations,
     }
 

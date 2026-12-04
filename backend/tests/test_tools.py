@@ -229,6 +229,12 @@ def test_grounding_check_tolerates_rounding():
     assert validators.grounding_check("约 12.3 公里", [12.34])["ok"] is True
 
 
+def test_grounding_check_rejects_near_miss_value():
+    # 999 与 1000 相差 1，不能因为"接近"就放行
+    assert validators.grounding_check("运载 999 公斤", [1000.0])["ok"] is False
+    assert validators.grounding_check("运载 1000 公斤", [1000.0])["ok"] is True
+
+
 def test_check_identifiers_flags_fake_ids():
     result = validators.check_identifiers("由 V99 负责 N88 的订单", ["V01", "N12"])
     assert result["ok"] is False
