@@ -1,0 +1,122 @@
+"""应用配置：全部通过环境变量 / .env 注入，禁止硬编码密钥。
+
+所有业务阈值（载重缓冲、时间窗缓冲、异常判定阈值、最大步数）都集中在这里，
+便于配置化展示与评测复现。
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parents[2]  # backend/
+REPO_DIR = BASE_DIR.parent
+
+
+class Settings(BaseSettings):
+    """应用配置。
+
+    环境变量名与字段同名（大小写不敏感），例如 ``HARNESS_ENABLED``、
+    ``DEEPSEEK_API_KEY``、``MAX_AGENT_STEPS``。
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=(REPO_DIR / ".env", BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # ---------- 基础 ----------
+    app_name: str = "智慧物流多智能体调度与异常闭环处置系统"
+    app_env: str = Field(default="dev", alias="APP_ENV")
+    debug: bool = False
+    api_prefix: str = "/api/v1"
+    cors_origins: str = "*"
+    host: str = "127.0.0.1"
+    port: int = 8000
+
+    # ---------- Harness 编排 ----------
+    # 关闭后退化为单 Agent 直出链路（对照实验基线）
+    harness_enabled: bool = True
+    # 单次运行的最大 Agent 切换步数，超限记为失败并进入报告
+    max_agent_steps: int = 30
+    # 人工驳回后 Resolver 允许重新决策的最大轮数
+    human_max_rounds: int = 2
+    # 可插拔 VRP 求解器名称（greedy_2opt / 后续可换 ortools）
+    solver_name: str = "greedy_2opt"
+
+    # ---------- 路径 ----------
+    data_dir: str = str(REPO_DIR / "data")
+    reports_dir: str = str(REPO_DIR / "reports")
+    web_dir: str = str(REPO_DIR / "web")
+    sqlite_path: str = str(REPO_DIR / "data" / "logi_dispatch.db")
+    database_url: str = ""  # 留空则使用本地 SQLite
+
+    # ---------- 大模型（DeepSeek，OpenAI 兼容协议，标准库 urllib 直连）----------
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-chat"
+    llm_temperature: float = 0.2
+    llm_max_tokens: int = 2048
+    llm_timeout: float = 60.0
+    llm_max_retries: int = 2
+    # 无 Key 时的演示降级开关
+    llm_mock_enabled: bool = True
+
+    # ---------- 业务阈值 ----------
+    # 载重校验缓冲（kg）：实际装载不得超过 容量 - 缓冲
+    capacity_buffer_kg: float = 0.0
+    # 时间窗缓冲（分钟）：允许超出时间窗的宽限
+    time_window_buffer_min: float = 15.0
+    # 单站点卸货服务时长（分钟）
+    service_time_min: float = 10.0
+    # 延误判定阈值（分钟）
+    delay_threshold_min: float = 20.0
+    # 超载判定比例（装载 / 容量 > 1 即超载）
+    overload_ratio: float = 1.0
+    # 爆仓判定比例（装载 / 容量 > 比例即视为爆仓风险）
+    surge_ratio: float = 0.9
+    # 成本参数：里程单价（元/km）、工时单价（元/小时）、异常罚金（元/次）
+    cost_per_km: float = 2.4
+    cost_per_hour: float = 45.0
+    anomaly_penalty: float = 120.0
+
+    # ---------- 评测 ----------
+    eval_seed: int = 42
+    eval_scenarios_file: str = "scenarios.json"
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """返回 SQLAlchemy 连接串。
+
+        :return: 未显式配置时使用本地 SQLite 文件
+        """
+        if self.database_url:
+            return self.database_url
+        return f"sqlite:///{self.sqlite_path}"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """解析跨域白名单。
+
+        :return: 允许的来源列表
+        """
+        raw = self.cors_origins.strip()
+        if raw == "*":
+            return ["*"]
+        return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """获取进程内配置单例。
+
+    :return: 配置对象
+    """
+    return Settings()
+
+
+settings = get_settings()

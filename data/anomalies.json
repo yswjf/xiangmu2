@@ -1,0 +1,74 @@
+{
+  "templates": [
+    {
+      "type": "delay",
+      "name": "配送延误",
+      "severity": "medium",
+      "description": "车辆实际到达时间超出订单时间窗，需要改派或通知客户。",
+      "thresholds": {
+        "delay_min": 20
+      },
+      "suggested_actions": [
+        "notify",
+        "reassign"
+      ],
+      "default_rationale": "到达时间已超出时间窗，先通知客户并评估改派可行性。"
+    },
+    {
+      "type": "vehicle_breakdown",
+      "name": "车辆故障",
+      "severity": "high",
+      "description": "车辆中途抛锚，剩余订单需要重新分配。",
+      "thresholds": {
+        "affected_orders_min": 1
+      },
+      "suggested_actions": [
+        "reassign",
+        "escalate"
+      ],
+      "default_rationale": "车辆无法继续执行，需把未完成订单改派给其他车辆。"
+    },
+    {
+      "type": "overload",
+      "name": "装载超载",
+      "severity": "high",
+      "description": "分配给车辆的货物总重超过车辆额定载重，属于硬约束违规。",
+      "thresholds": {
+        "ratio": 1.0
+      },
+      "suggested_actions": [
+        "reassign",
+        "split"
+      ],
+      "default_rationale": "装载超出额定载重，必须拆单或改派。"
+    },
+    {
+      "type": "capacity_surge",
+      "name": "仓库爆仓",
+      "severity": "medium",
+      "description": "车辆装载率接近上限，继续插单将直接超载。",
+      "thresholds": {
+        "ratio": 0.9
+      },
+      "suggested_actions": [
+        "split",
+        "notify"
+      ],
+      "default_rationale": "装载率接近上限，插单需拆单或延后处理。"
+    },
+    {
+      "type": "insert_order",
+      "name": "临时插单",
+      "severity": "low",
+      "description": "调度过程中新增订单，需要插入现有路线。",
+      "thresholds": {
+        "max_insert": 3
+      },
+      "suggested_actions": [
+        "reroute",
+        "notify"
+      ],
+      "default_rationale": "新增订单可插入现有路线，需重算 ETA 与成本。"
+    }
+  ]
+}

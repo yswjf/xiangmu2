@@ -1,0 +1,421 @@
+{
+  "nodes": [
+    {
+      "id": "N01",
+      "name": "城东物流园",
+      "x": 0.84,
+      "y": -2.85,
+      "type": "warehouse"
+    },
+    {
+      "id": "N02",
+      "name": "城西配送中心",
+      "x": 20.65,
+      "y": -1.66,
+      "type": "point"
+    },
+    {
+      "id": "N03",
+      "name": "滨江路仓",
+      "x": 45.42,
+      "y": 1.06,
+      "type": "warehouse"
+    },
+    {
+      "id": "N04",
+      "name": "高新园仓",
+      "x": 68.35,
+      "y": -2.48,
+      "type": "warehouse"
+    },
+    {
+      "id": "N05",
+      "name": "城南中转站",
+      "x": 87.53,
+      "y": -2.82,
+      "type": "warehouse"
+    },
+    {
+      "id": "N06",
+      "name": "城北中转站",
+      "x": -1.69,
+      "y": 22.03,
+      "type": "point"
+    },
+    {
+      "id": "N07",
+      "name": "火车站货场",
+      "x": 19.16,
+      "y": 20.19,
+      "type": "point"
+    },
+    {
+      "id": "N08",
+      "name": "机场货运站",
+      "x": 44.9,
+      "y": 22.27,
+      "type": "point"
+    },
+    {
+      "id": "N09",
+      "name": "大学城仓",
+      "x": 64.32,
+      "y": 22.54,
+      "type": "warehouse"
+    },
+    {
+      "id": "N10",
+      "name": "开发区仓",
+      "x": 89.86,
+      "y": 19.04,
+      "type": "warehouse"
+    },
+    {
+      "id": "N11",
+      "name": "老城区中转站",
+      "x": 1.83,
+      "y": 45.19,
+      "type": "point"
+    },
+    {
+      "id": "N12",
+      "name": "西湖路仓",
+      "x": 21.04,
+      "y": 41.93,
+      "type": "warehouse"
+    },
+    {
+      "id": "N13",
+      "name": "人民路仓",
+      "x": 46.74,
+      "y": 43.02,
+      "type": "warehouse"
+    },
+    {
+      "id": "N14",
+      "name": "建设路中转站",
+      "x": 63.56,
+      "y": 41.58,
+      "type": "point"
+    },
+    {
+      "id": "N15",
+      "name": "望江路仓",
+      "x": 90.08,
+      "y": 44.62,
+      "type": "warehouse"
+    },
+    {
+      "id": "N16",
+      "name": "江北中转站",
+      "x": 1.84,
+      "y": 67.38,
+      "type": "point"
+    },
+    {
+      "id": "N17",
+      "name": "环城西路仓",
+      "x": 22.22,
+      "y": 68.84,
+      "type": "point"
+    },
+    {
+      "id": "N18",
+      "name": "光明路中转站",
+      "x": 43.27,
+      "y": 66.31,
+      "type": "point"
+    },
+    {
+      "id": "N19",
+      "name": "工业园东仓",
+      "x": 67.98,
+      "y": 66.71,
+      "type": "warehouse"
+    },
+    {
+      "id": "N20",
+      "name": "工业园西仓",
+      "x": 90.17,
+      "y": 66.46,
+      "type": "warehouse"
+    },
+    {
+      "id": "N21",
+      "name": "南山路仓",
+      "x": 1.23,
+      "y": 85.27,
+      "type": "warehouse"
+    },
+    {
+      "id": "N22",
+      "name": "北辰路中转站",
+      "x": 20.37,
+      "y": 86.74,
+      "type": "point"
+    },
+    {
+      "id": "N23",
+      "name": "沿江大道仓",
+      "x": 41.48,
+      "y": 86.4,
+      "type": "warehouse"
+    },
+    {
+      "id": "N24",
+      "name": "青云路中转站",
+      "x": 63.61,
+      "y": 86.67,
+      "type": "point"
+    },
+    {
+      "id": "N25",
+      "name": "高铁站货场",
+      "x": 88.81,
+      "y": 87.19,
+      "type": "point"
+    }
+  ],
+  "edges": [
+    {
+      "from": "N01",
+      "to": "N02",
+      "distance": 20
+    },
+    {
+      "from": "N01",
+      "to": "N06",
+      "distance": 25
+    },
+    {
+      "from": "N02",
+      "to": "N03",
+      "distance": 25
+    },
+    {
+      "from": "N02",
+      "to": "N07",
+      "distance": 22
+    },
+    {
+      "from": "N02",
+      "to": "N08",
+      "distance": 34
+    },
+    {
+      "from": "N03",
+      "to": "N04",
+      "distance": 23
+    },
+    {
+      "from": "N03",
+      "to": "N08",
+      "distance": 21
+    },
+    {
+      "from": "N04",
+      "to": "N05",
+      "distance": 19
+    },
+    {
+      "from": "N04",
+      "to": "N08",
+      "distance": 34
+    },
+    {
+      "from": "N04",
+      "to": "N09",
+      "distance": 25
+    },
+    {
+      "from": "N05",
+      "to": "N10",
+      "distance": 22
+    },
+    {
+      "from": "N06",
+      "to": "N07",
+      "distance": 21
+    },
+    {
+      "from": "N06",
+      "to": "N11",
+      "distance": 23
+    },
+    {
+      "from": "N06",
+      "to": "N12",
+      "distance": 30
+    },
+    {
+      "from": "N07",
+      "to": "N08",
+      "distance": 26
+    },
+    {
+      "from": "N07",
+      "to": "N12",
+      "distance": 22
+    },
+    {
+      "from": "N08",
+      "to": "N09",
+      "distance": 19
+    },
+    {
+      "from": "N08",
+      "to": "N13",
+      "distance": 21
+    },
+    {
+      "from": "N09",
+      "to": "N10",
+      "distance": 26
+    },
+    {
+      "from": "N09",
+      "to": "N14",
+      "distance": 19
+    },
+    {
+      "from": "N10",
+      "to": "N15",
+      "distance": 26
+    },
+    {
+      "from": "N11",
+      "to": "N12",
+      "distance": 19
+    },
+    {
+      "from": "N11",
+      "to": "N16",
+      "distance": 22
+    },
+    {
+      "from": "N11",
+      "to": "N17",
+      "distance": 31
+    },
+    {
+      "from": "N12",
+      "to": "N13",
+      "distance": 26
+    },
+    {
+      "from": "N12",
+      "to": "N17",
+      "distance": 27
+    },
+    {
+      "from": "N12",
+      "to": "N18",
+      "distance": 33
+    },
+    {
+      "from": "N13",
+      "to": "N14",
+      "distance": 17
+    },
+    {
+      "from": "N13",
+      "to": "N17",
+      "distance": 36
+    },
+    {
+      "from": "N13",
+      "to": "N18",
+      "distance": 24
+    },
+    {
+      "from": "N13",
+      "to": "N19",
+      "distance": 32
+    },
+    {
+      "from": "N14",
+      "to": "N15",
+      "distance": 27
+    },
+    {
+      "from": "N14",
+      "to": "N19",
+      "distance": 26
+    },
+    {
+      "from": "N15",
+      "to": "N20",
+      "distance": 22
+    },
+    {
+      "from": "N16",
+      "to": "N17",
+      "distance": 20
+    },
+    {
+      "from": "N16",
+      "to": "N21",
+      "distance": 18
+    },
+    {
+      "from": "N17",
+      "to": "N18",
+      "distance": 21
+    },
+    {
+      "from": "N17",
+      "to": "N22",
+      "distance": 18
+    },
+    {
+      "from": "N18",
+      "to": "N19",
+      "distance": 25
+    },
+    {
+      "from": "N18",
+      "to": "N23",
+      "distance": 20
+    },
+    {
+      "from": "N19",
+      "to": "N20",
+      "distance": 22
+    },
+    {
+      "from": "N19",
+      "to": "N24",
+      "distance": 20
+    },
+    {
+      "from": "N19",
+      "to": "N25",
+      "distance": 29
+    },
+    {
+      "from": "N20",
+      "to": "N25",
+      "distance": 21
+    },
+    {
+      "from": "N21",
+      "to": "N22",
+      "distance": 19
+    },
+    {
+      "from": "N22",
+      "to": "N23",
+      "distance": 21
+    },
+    {
+      "from": "N23",
+      "to": "N24",
+      "distance": 22
+    },
+    {
+      "from": "N24",
+      "to": "N25",
+      "distance": 25
+    }
+  ]
+}

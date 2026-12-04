@@ -1,0 +1,152 @@
+{
+  "scenarios": [
+    {
+      "id": "S01",
+      "name": "常规早班调度",
+      "kind": "normal",
+      "seed": 1001,
+      "description": "24 单 8 车，无异常，验证解析与派单主链路。",
+      "config": {
+        "order_count": 24,
+        "vehicle_count": 8,
+        "anomaly": null
+      }
+    },
+    {
+      "id": "S02",
+      "name": "常规午班调度",
+      "kind": "normal",
+      "seed": 1002,
+      "description": "30 单 9 车，无异常，验证路径与成本核算。",
+      "config": {
+        "order_count": 30,
+        "vehicle_count": 9,
+        "anomaly": null
+      }
+    },
+    {
+      "id": "S03",
+      "name": "常规全班调度",
+      "kind": "normal",
+      "seed": 1003,
+      "description": "36 单 10 车，无异常，验证规模上限下的步数与耗时。",
+      "config": {
+        "order_count": 36,
+        "vehicle_count": 10,
+        "anomaly": null
+      }
+    },
+    {
+      "id": "S04",
+      "name": "小规模急单",
+      "kind": "normal",
+      "seed": 1004,
+      "description": "20 单 8 车，高比例加急单，验证优先级处理。",
+      "config": {
+        "order_count": 20,
+        "vehicle_count": 8,
+        "anomaly": null
+      }
+    },
+    {
+      "id": "S05",
+      "name": "宽时间窗调度",
+      "kind": "normal",
+      "seed": 1005,
+      "description": "28 单 10 车，时间窗宽松，验证时间窗守卫不误报。",
+      "config": {
+        "order_count": 28,
+        "vehicle_count": 10,
+        "anomaly": null
+      }
+    },
+    {
+      "id": "S06",
+      "name": "配送延误处置",
+      "kind": "anomaly",
+      "seed": 2001,
+      "description": "注入配送延误，验证通知与改派决策。",
+      "config": {
+        "order_count": 30,
+        "vehicle_count": 9,
+        "anomaly": {
+          "type": "delay",
+          "target": "V01",
+          "params": {
+            "delay_min": 45
+          }
+        }
+      }
+    },
+    {
+      "id": "S07",
+      "name": "车辆故障处置",
+      "kind": "anomaly",
+      "seed": 2002,
+      "description": "注入车辆故障，验证人工审批与动态重规划。",
+      "config": {
+        "order_count": 30,
+        "vehicle_count": 9,
+        "anomaly": {
+          "type": "vehicle_breakdown",
+          "target": "V02",
+          "params": {}
+        }
+      }
+    },
+    {
+      "id": "S08",
+      "name": "装载超载处置",
+      "kind": "anomaly",
+      "seed": 2003,
+      "description": "注入超载，验证载重守卫拦截与拆单/改派。",
+      "config": {
+        "order_count": 32,
+        "vehicle_count": 8,
+        "anomaly": {
+          "type": "overload",
+          "target": "V03",
+          "params": {
+            "extra_kg": 600
+          }
+        }
+      }
+    },
+    {
+      "id": "S09",
+      "name": "仓库爆仓处置",
+      "kind": "anomaly",
+      "seed": 2004,
+      "description": "注入爆仓，验证装载率守卫与拆单决策。",
+      "config": {
+        "order_count": 34,
+        "vehicle_count": 8,
+        "anomaly": {
+          "type": "capacity_surge",
+          "target": "V04",
+          "params": {
+            "ratio": 0.95
+          }
+        }
+      }
+    },
+    {
+      "id": "S10",
+      "name": "临时插单处置",
+      "kind": "anomaly",
+      "seed": 2005,
+      "description": "注入临时插单，验证路线插入与重新估算。",
+      "config": {
+        "order_count": 28,
+        "vehicle_count": 9,
+        "anomaly": {
+          "type": "insert_order",
+          "target": "V05",
+          "params": {
+            "order_count": 1
+          }
+        }
+      }
+    }
+  ]
+}
