@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from app.agents.base import Agent, AgentResult
 from app.core.config import settings
+from app.tools.eta import merge_arrivals
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -126,49 +127,13 @@ class EtaEstimatorAgent(Agent):
         return AgentResult(
             agent=self.name,
             action=self.action,
-            payload={"estimates": estimates, "routes": self._routes_with_arrivals(routes, estimates)},
+            payload={"estimates": estimates, "routes": merge_arrivals(routes, estimates)},
             writes={"estimates": estimates},
             summary=summary,
             prompt_tokens=self.ctx.prompt_tokens,
             completion_tokens=self.ctx.completion_tokens,
             llm_mock=self.ctx.llm_mock,
         )
-
-    @staticmethod
-    def _routes_with_arrivals(routes: list[dict], estimates: list[dict]) -> list[dict]:
-        """把到达时刻合并回路线，供时间窗守卫校验。
-
-        :param routes: 路线
-        :param estimates: 估算结果
-        :return: 带到达时刻的路线
-        """
-        arrival_map = {
-            str(item.get("vehicle_id")): {
-                str(stop.get("order_id")) + ":" + str(stop.get("kind")): stop
-                for stop in item.get("stops", [])
-            }
-            for item in estimates
-            if item.get("vehicle_id") != "TOTAL"
-        }
-        merged: list[dict] = []
-        for route in routes:
-            stops = []
-            lookups = arrival_map.get(str(route.get("vehicle_id")), {})
-            for stop in route.get("stops", []):
-                key = str(stop.get("order_id")) + ":" + str(stop.get("kind"))
-                arrival = lookups.get(key, {})
-                stops.append(
-                    {
-                        "order_id": stop.get("order_id", ""),
-                        "node": stop.get("node", ""),
-                        "kind": stop.get("kind", ""),
-                        "tw_end": stop.get("tw_end", 0.0),
-                        "arrival_hour": float(arrival.get("arrival_hour", 0.0) or 0.0),
-                        "late_min": float(arrival.get("late_min", 0.0) or 0.0),
-                    }
-                )
-            merged.append({"vehicle_id": route.get("vehicle_id", ""), "stops": stops})
-        return merged
 
 
 __all__ = ["EtaEstimatorAgent"]

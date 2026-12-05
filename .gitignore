@@ -14,5 +14,4 @@ Thumbs.db
 *.log
 *.db
 data/*.db
-reports/
-docs/screenshots/
+reports/*.json

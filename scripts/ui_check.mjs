@@ -132,8 +132,14 @@ const approvalShown = await evaluate(`document.querySelector('#approval').classL
 notes.push(`审批面板: ${approvalShown ? "已弹出" : "未弹出"}`);
 await shot("dispatch-approval.png");
 if (approvalShown) {
-  await evaluate(`document.querySelector('#approve').click(); true`);
-  await sleep(3000);
+  // 可能连续出现多个待审批动作，逐个批准直到运行结束
+  for (let i = 0; i < 6; i++) {
+    const stillWaiting = await evaluate(`document.querySelector('#approval').classList.contains('show')`);
+    if (!stillWaiting) break;
+    await evaluate(`document.querySelector('#approve').click(); true`);
+    await sleep(2500);
+  }
+  await sleep(1500);
   const after = await evaluate(`(() => ({
     steps: document.querySelectorAll('#timeline .step').length,
     replan: [...document.querySelectorAll('#timeline .event')].map(n => n.textContent).join(' | '),

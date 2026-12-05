@@ -9,6 +9,7 @@ import json
 import time
 
 from app.core.logging import get_logger
+from app.core.prompts import SINGLE_AGENT as SYSTEM_PROMPT
 from app.harness.context import HarnessContext
 from app.harness.supervisor import RunOutcome
 from app.services.scenario import ScenarioData
@@ -16,11 +17,6 @@ from app.tools import parser, validators
 
 logger = get_logger(__name__)
 
-SYSTEM_PROMPT = (
-    "你是物流调度主管。请一次性给出完整调度方案，只返回 JSON："
-    '{"assignments": [{"vehicle_id": "...", "order_ids": ["..."]}], "report": "复盘说明"}。'
-    "请在 report 中给出里程、时长、成本等关键数字。"
-)
 
 
 def _naive_plan(scenario: ScenarioData, orders: list[dict], vehicles: list[dict]) -> dict:

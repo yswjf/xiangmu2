@@ -9,17 +9,11 @@ import json
 
 from app.agents.base import Agent, AgentResult
 from app.core.logging import get_logger
+from app.core.prompts import ORDER_PARSER as SYSTEM_PROMPT
 from app.tools import parser
 
 logger = get_logger(__name__)
 
-SYSTEM_PROMPT = (
-    "你是物流订单解析助手。请从中文口语订单描述中抽取字段，"
-    "只返回 JSON 对象，格式为 {\"orders\": [{\"id\": \"...\", \"customer\": \"...\", "
-    "\"pickup_node\": \"...\", \"delivery_node\": \"...\", \"weight_kg\": 0, "
-    "\"tw_start\": 0, \"tw_end\": 0, \"priority\": \"normal\"}]}。"
-    "节点必须是给定的节点 ID，时间窗用 24 小时制小数表示，不要输出任何解释文字。"
-)
 
 
 class OrderParserAgent(Agent):

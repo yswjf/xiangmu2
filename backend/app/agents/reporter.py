@@ -7,13 +7,10 @@ from __future__ import annotations
 
 from app.agents.base import Agent, AgentResult
 from app.core.logging import get_logger
+from app.core.prompts import REPORTER as SYSTEM_PROMPT
 
 logger = get_logger(__name__)
 
-SYSTEM_PROMPT = (
-    "你是物流调度复盘分析师。请基于给定的调度数据写一段简短的复盘总结，"
-    "只使用给定数据中出现的数字，不要编造任何数值，也不要出现新的百分比。"
-)
 
 
 class ReporterAgent(Agent):

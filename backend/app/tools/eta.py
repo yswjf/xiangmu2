@@ -98,4 +98,40 @@ def estimate(params: EtaEstimateParams) -> dict:
     return estimate_route(params)
 
 
-__all__ = ["estimate_route", "estimate", "format_hour"]
+def merge_arrivals(routes: list[dict], estimates: list[dict]) -> list[dict]:
+    """把到达时刻合并回路线，供时间窗守卫校验。
+
+    :param routes: 路线列表
+    :param estimates: 估算结果列表
+    :return: 带到达时刻的路线列表
+    """
+    arrival_map = {
+        str(item.get("vehicle_id")): {
+            str(stop.get("order_id")) + ":" + str(stop.get("kind")): stop
+            for stop in item.get("stops", [])
+        }
+        for item in estimates
+        if item.get("vehicle_id") != "TOTAL"
+    }
+    merged: list[dict] = []
+    for route in routes:
+        lookups = arrival_map.get(str(route.get("vehicle_id")), {})
+        stops = []
+        for stop in route.get("stops", []):
+            key = str(stop.get("order_id")) + ":" + str(stop.get("kind"))
+            arrival = lookups.get(key, {})
+            stops.append(
+                {
+                    "order_id": stop.get("order_id", ""),
+                    "node": stop.get("node", ""),
+                    "kind": stop.get("kind", ""),
+                    "tw_end": stop.get("tw_end", 0.0),
+                    "arrival_hour": float(arrival.get("arrival_hour", 0.0) or 0.0),
+                    "late_min": float(arrival.get("late_min", 0.0) or 0.0),
+                }
+            )
+        merged.append({"vehicle_id": route.get("vehicle_id", ""), "stops": stops})
+    return merged
+
+
+__all__ = ["estimate_route", "estimate", "format_hour", "merge_arrivals"]

@@ -74,6 +74,20 @@ JSON
   APPROVE="$(curl -s -X POST "$API/human/approve" -H 'Content-Type: application/json' --data-binary "@$TMP_DIR/approve.json")"
   OK="$(echo "$APPROVE" | json_get "['ok']")"
   check "批准动作成功" "$([ "$OK" = "True" ] && echo 1 || echo 0)" "$APPROVE"
+  # 可能还有后续待审批动作（例如改派后又触发新的高风险动作），逐个批准
+  for _ in 1 2 3 4 5; do
+    sleep 2
+    NEXT="$(curl -s "$API/human/pending?run_id=$RUN_ID" | python -X utf8 -c "
+import json,sys
+items=json.load(sys.stdin)
+print(items[0]['id'] if items else '')
+" 2>/dev/null)"
+    [ -z "${NEXT:-}" ] && break
+    cat > "$TMP_DIR/approve.json" <<JSON
+{"run_id":"$RUN_ID","action_id":"$NEXT","approved_by":"ops-lead","reason":""}
+JSON
+    curl -s -X POST "$API/human/approve" -H 'Content-Type: application/json' --data-binary "@$TMP_DIR/approve.json" > /dev/null
+  done
 fi
 
 printf '=== 6. 运行结果 ===\n'

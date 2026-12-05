@@ -1,0 +1,304 @@
+"""订单分派算法（确定性）：载重与时间窗硬约束下的贪心择优。
+
+调度 Agent 只负责调用这里的算法并解释结果，自身保持精简。
+"""
+from __future__ import annotations
+
+from app.core.config import settings
+from app.core.logging import get_logger
+from app.schemas.tools import EtaEstimateParams, StopSpec
+from app.tools.eta import estimate_route
+
+logger = get_logger(__name__)
+
+#: 单车最多承担的订单数（控制路线长度）
+MAX_ORDERS_PER_VEHICLE = 6
+
+
+def build_stops(orders: list[dict]) -> list[dict]:
+    """把订单展开成站点序列（先取后送）。
+
+    :param orders: 订单列表
+    :return: 站点列表
+    """
+    stops: list[dict] = []
+    for order in orders:
+        stops.append(
+            {
+                "node": str(order.get("pickup_node", "")),
+                "order_id": str(order.get("id", "")),
+                "kind": "pickup",
+                "tw_end": 0.0,
+                "service_min": settings.service_time_min,
+            }
+        )
+        stops.append(
+            {
+                "node": str(order.get("delivery_node", "")),
+                "order_id": str(order.get("id", "")),
+                "kind": "delivery",
+                "tw_end": float(order.get("tw_end", 0.0) or 0.0),
+                "service_min": settings.service_time_min,
+            }
+        )
+    return stops
+
+
+def _estimate(vehicle: dict, orders: list[dict], network) -> dict:
+    """估算某辆车承接给定订单后的到达情况。
+
+    :param vehicle: 车辆信息
+    :param orders: 订单列表
+    :param network: 路网
+    :return: ETA 估算结果
+    """
+    return estimate_route(
+        EtaEstimateParams(
+            vehicle_id=str(vehicle.get("id", "")),
+            speed_kmh=float(vehicle.get("speed_kmh", 30.0) or 30.0),
+            start_node=str(vehicle.get("start_node", "")),
+            stops=[StopSpec(**stop) for stop in build_stops(orders)],
+            start_hour=settings.shift_start_hour,
+        ),
+        network=network,
+    )
+
+
+def _best_vehicle(
+    order: dict,
+    vehicles: list[dict],
+    assigned: dict[str, list[dict]],
+    loads: dict[str, float],
+    network,
+    deadline: float,
+    buffer_hours: float,
+    weight: float,
+    soft_cap: float,
+) -> dict | None:
+    """在候选车辆中挑选最优的一台。
+
+    :param order: 订单
+    :param vehicles: 车辆池
+    :param assigned: 已分配订单
+    :param loads: 当前载重
+    :param network: 路网
+    :param deadline: 时间窗上限
+    :param buffer_hours: 时间窗缓冲（小时）
+    :param weight: 订单重量
+    :param soft_cap: 装载率软上限
+    :return: 选中的车辆信息，没有可行车辆时返回 None
+    """
+    best: dict | None = None
+    best_score: float | None = None
+    for vehicle in vehicles:
+        vehicle_id = str(vehicle["id"])
+        capacity = float(vehicle.get("capacity_kg", 0.0) or 0.0)
+        if loads[vehicle_id] + weight > capacity:
+            continue
+        if len(assigned[vehicle_id]) >= MAX_ORDERS_PER_VEHICLE:
+            continue
+        load_ratio = (loads[vehicle_id] + weight) / capacity if capacity > 0 else 1.0
+        if load_ratio > soft_cap + 1e-9:
+            continue
+        estimate = _estimate(vehicle, assigned[vehicle_id] + [order], network)
+        delivery = next(
+            (
+                item
+                for item in estimate.get("stops", [])
+                if item.get("order_id") == str(order.get("id")) and item.get("kind") == "delivery"
+            ),
+            None,
+        )
+        if delivery is None:
+            continue
+        arrival = float(delivery.get("arrival_hour", 0.0))
+        if deadline and arrival > deadline - buffer_hours:
+            continue
+        score = (
+            arrival * 100.0
+            + load_ratio * 20.0
+            + 0.02 * float(estimate.get("total_distance_km", 0.0))
+        )
+        if best_score is None or score < best_score:
+            best_score = score
+            best = {
+                "vehicle_id": vehicle_id,
+                "arrival_hour": arrival,
+                "distance_km": estimate.get("total_distance_km", 0.0),
+            }
+    return best
+
+
+def pick_vehicle(
+    order: dict,
+    vehicles: list[dict],
+    assigned: dict[str, list[dict]],
+    loads: dict[str, float],
+    network,
+) -> dict | None:
+    """为订单选择最合适的车辆（先在留有余量的车辆里选，再放宽到硬载重上限）。
+
+    :param order: 订单
+    :param vehicles: 车辆池
+    :param assigned: 已分配订单
+    :param loads: 当前载重
+    :param network: 路网
+    :return: 选中的车辆信息，没有可行车辆时返回 None
+    """
+    weight = float(order.get("weight_kg", 0.0) or 0.0)
+    deadline = float(order.get("tw_end", 0.0) or 0.0)
+    buffer_hours = settings.time_window_buffer_min / 60.0
+    for soft_cap in (settings.surge_ratio, 1.0):
+        best = _best_vehicle(
+            order, vehicles, assigned, loads, network, deadline, buffer_hours, weight, soft_cap
+        )
+        if best is not None:
+            return best
+    return None
+
+
+def sort_orders(orders: list[dict]) -> list[dict]:
+    """按紧急度与时间窗排序（加急优先，其次时限早的先派）。
+
+    :param orders: 订单列表
+    :return: 排序后的订单
+    """
+    return sorted(
+        orders,
+        key=lambda item: (
+            0 if item.get("priority") == "urgent" else 1,
+            float(item.get("tw_end", 0.0) or 0.0),
+            -float(item.get("weight_kg", 0.0) or 0.0),
+        ),
+    )
+
+
+def reason_for(orders: list[dict]) -> str:
+    """生成一条确定性的分派理由。
+
+    :param orders: 分配给该车的订单
+    :return: 理由文本
+    """
+    urgent = sum(1 for item in orders if item.get("priority") == "urgent")
+    total = sum(float(item.get("weight_kg", 0.0) or 0.0) for item in orders)
+    earliest = min(float(item.get("tw_end", 0.0) or 0.0) for item in orders)
+    parts = [f"承接 {len(orders)} 单"]
+    if urgent:
+        parts.append(f"含 {urgent} 单加急")
+    parts.append(f"总重 {round(total, 1)}kg")
+    parts.append(f"最早时限 {earliest:.1f}")
+    return "，".join(parts)
+
+
+def assign_orders(orders: list[dict], vehicles: list[dict], network) -> dict:
+    """把订单分配给车辆。
+
+    :param orders: 订单列表
+    :param vehicles: 车辆池
+    :param network: 路网
+    :return: ``{"assignments": [...], "unassigned": [...]}``
+    """
+    loads = {str(vehicle["id"]): 0.0 for vehicle in vehicles}
+    assigned: dict[str, list[dict]] = {str(vehicle["id"]): [] for vehicle in vehicles}
+    unassigned: list[dict] = []
+
+    for order in sort_orders(orders):
+        choice = pick_vehicle(order, vehicles, assigned, loads, network)
+        if choice is None:
+            unassigned.append(order)
+            continue
+        vehicle_id = choice["vehicle_id"]
+        assigned[vehicle_id].append(order)
+        loads[vehicle_id] += float(order.get("weight_kg", 0.0) or 0.0)
+
+    assignments: list[dict] = []
+    for vehicle in vehicles:
+        vehicle_id = str(vehicle["id"])
+        vehicle_orders = assigned[vehicle_id]
+        if not vehicle_orders:
+            continue
+        assignments.append(
+            {
+                "vehicle_id": vehicle_id,
+                "order_ids": [str(item.get("id")) for item in vehicle_orders],
+                "load_kg": round(loads[vehicle_id], 1),
+                "capacity_kg": float(vehicle.get("capacity_kg", 0.0) or 0.0),
+                "stop_count": len(build_stops(vehicle_orders)),
+                "reason": reason_for(vehicle_orders),
+            }
+        )
+    return {"assignments": assignments, "unassigned": unassigned}
+
+
+def validate_assignments(
+    assignments: list[dict],
+    vehicles: list[dict],
+    orders: dict[str, dict],
+    network,
+    checker,
+) -> tuple[list[str], list[str]]:
+    """用确定性校验器复核载重与时间窗。
+
+    :param assignments: 分派方案
+    :param vehicles: 车辆池
+    :param orders: 订单表
+    :param network: 路网
+    :param checker: 工具调用回调 ``checker(name, params) -> ToolResult``
+    :return: (载重违规, 时间窗违规)
+    """
+    capacity_violations: list[str] = []
+    window_violations: list[str] = []
+    for assignment in assignments:
+        vehicle_id = str(assignment.get("vehicle_id", ""))
+        capacity_result = checker(
+            "validators.check_capacity",
+            {
+                "vehicle_id": vehicle_id,
+                "capacity_kg": float(assignment.get("capacity_kg", 0.0) or 0.0),
+                "load_kg": float(assignment.get("load_kg", 0.0) or 0.0),
+            },
+        )
+        if capacity_result.ok and not capacity_result.value.get("ok", True):
+            capacity_violations.append(str(capacity_result.value.get("violation", "")))
+
+        vehicle_orders = [
+            orders[str(order_id)]
+            for order_id in assignment.get("order_ids", [])
+            if str(order_id) in orders
+        ]
+        if not vehicle_orders:
+            continue
+        vehicle = next((item for item in vehicles if str(item.get("id")) == vehicle_id), {})
+        estimate = _estimate(vehicle, vehicle_orders, network)
+        window_result = checker(
+            "validators.check_window",
+            {
+                "stops": [
+                    {
+                        "order_id": stop.get("order_id"),
+                        "node": stop.get("node"),
+                        "arrival_hour": stop.get("arrival_hour"),
+                        "tw_end": stop.get("tw_end"),
+                    }
+                    for stop in estimate.get("stops", [])
+                ],
+                "buffer_min": settings.time_window_buffer_min,
+            },
+        )
+        if window_result.ok and not window_result.value.get("ok", True):
+            for violation in window_result.value.get("violations", []):
+                window_violations.append(
+                    f"{vehicle_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
+                )
+    return capacity_violations, window_violations
+
+
+__all__ = [
+    "MAX_ORDERS_PER_VEHICLE",
+    "build_stops",
+    "pick_vehicle",
+    "sort_orders",
+    "reason_for",
+    "assign_orders",
+    "validate_assignments",
+]
