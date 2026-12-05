@@ -76,7 +76,13 @@ class ScenarioData:
         if self.network is None:
             return {}
         return {
-            node_id: {"id": node_id, "name": node.name, "type": node.type}
+            node_id: {
+                "id": node_id,
+                "name": node.name,
+                "type": node.type,
+                "x": node.x,
+                "y": node.y,
+            }
             for node_id, node in self.network.nodes.items()
         }
 
@@ -402,15 +408,21 @@ def scenario_from_payload(payload: dict) -> ScenarioData:
             if item.get("id") == scenario_id:
                 merged = dict(item)
                 config = dict(merged.get("config") or {})
-                config.update({k: v for k, v in payload.items() if k in {"order_count", "vehicle_count"}})
+                # 只有显式传入的正数才覆盖场景默认规模
+                overrides = {
+                    key: value
+                    for key, value in payload.items()
+                    if key in {"order_count", "vehicle_count"} and int(value or 0) > 0
+                }
+                config.update(overrides)
                 merged["config"] = config
                 if payload.get("anomaly"):
                     merged["config"]["anomaly"] = payload["anomaly"]
                 return build_scenario(merged)
     default = load_default_scenario()
-    if payload.get("order_count"):
+    if int(payload.get("order_count") or 0) > 0:
         default.orders = default.orders[: int(payload["order_count"])]
-    if payload.get("vehicle_count"):
+    if int(payload.get("vehicle_count") or 0) > 0:
         default.vehicles = default.vehicles[: int(payload["vehicle_count"])]
     if payload.get("anomaly"):
         default.anomaly = payload["anomaly"]

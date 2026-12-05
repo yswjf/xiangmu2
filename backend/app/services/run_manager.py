@@ -137,6 +137,9 @@ class RunManager:
                 "scenario_id": scenario.id,
                 "harness_enabled": harness_enabled,
                 "llm_mock": context.llm_mock,
+                "nodes": list(scenario.nodes().values()),
+                "order_count": len(scenario.orders),
+                "vehicle_count": len(scenario.vehicles),
             }
         )
 

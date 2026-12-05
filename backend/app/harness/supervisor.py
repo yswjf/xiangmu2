@@ -232,6 +232,21 @@ class Supervisor:
         )
         self._persist(name, result)
         self.ctx.checkpoint()
+        if name == "router":
+            self.ctx.tracer.emit(
+                "routes",
+                {
+                    "routes": [
+                        {
+                            "vehicle_id": route.get("vehicle_id", ""),
+                            "start_node": route.get("start_node", ""),
+                            "ordered_nodes": route.get("ordered_nodes", []),
+                            "total_distance": route.get("total_distance", 0.0),
+                        }
+                        for route in result.writes.get("routes", [])
+                    ]
+                },
+            )
         return result
 
     def _input_summary(self, name: str) -> str:

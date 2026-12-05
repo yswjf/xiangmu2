@@ -63,7 +63,9 @@ class ResolverAgent(Agent):
         actions_summary = {
             "action_count": len(actions),
             "pending_count": len(pending),
-            "executed_count": len(actions) - len(pending),
+            "approved_count": sum(1 for item in actions if item.get("status") == "approved"),
+            "rejected_count": sum(1 for item in actions if item.get("status") == "rejected"),
+            "executed_count": sum(1 for item in actions if item.get("status") == "executed"),
         }
         summary = f"生成 {len(actions)} 条处置动作，其中 {len(pending)} 条需要人工确认"
         return AgentResult(
