@@ -156,6 +156,9 @@ cd backend && python -m uvicorn app.main:app --port 8000
 # 3) 跑一次完整调度 + 异常闭环（控制台打印轨迹）
 python backend/scripts/run_demo.py --scenario S07 --approve
 
+# 3.5) 把场景数据写入 SQLite（可选）
+python backend/scripts/seed.py --scenario S07
+
 # 4) 跑评测，生成 reports/eval_latest.md
 python backend/scripts/run_eval.py
 
@@ -167,7 +170,10 @@ bash scripts/smoke_test.sh
 node scripts/ui_check.mjs
 ```
 
-有 make 的环境可直接用：`make data` / `make up` / `make test` / `make eval` / `make demo` / `make smoke`。
+有 make 的环境可直接用：`make data` / `make seed` / `make up` / `make test` / `make eval` / `make demo` / `make smoke`。
+
+> Docker 镜像的基础镜像可用 `BASE_IMAGE` 构建参数替换（国内网络用 `docker.m.daocloud.io/library/python:3.12-slim`），
+> `docker-compose.yml` 默认已指向该镜像源；容器内评测指标与本地一致，仅单场景耗时略高（约 0.8s，仍低于 1s 目标）。
 
 ### 演示模式（无 LLM Key）
 
