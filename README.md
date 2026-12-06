@@ -150,8 +150,8 @@ python backend/scripts/generate_data.py
 
 # 2) 启动服务
 cd backend && python -m uvicorn app.main:app --port 8000
-#    或：docker compose up -d --build
-# 浏览器打开 http://127.0.0.1:8000/
+#    或：docker compose up -d --build        # 容器端口 8010
+# 浏览器打开 http://127.0.0.1:8000/（Docker 则为 http://127.0.0.1:8010/）
 
 # 3) 跑一次完整调度 + 异常闭环（控制台打印轨迹）
 python backend/scripts/run_demo.py --scenario S07 --approve
@@ -185,7 +185,36 @@ node scripts/ui_check.mjs
 
 ---
 
-## 6. 配置项
+## 6. Docker 部署（与其它项目完全独立）
+
+本项目的 compose 定义与仓库里其它项目**资源零重叠**，可与它们同时运行：
+
+| 资源 | 本项目 | 另一个项目（示例） |
+| --- | --- | --- |
+| Compose 项目名 | `logi-dispatch` | `mfg-qc-rag` |
+| 网络 | `logi-dispatch_default` | `mfg-qc-rag_mfgqc` |
+| 容器 | `logi-dispatch-api` | `mfgqc-api` |
+| 镜像 | `logi-dispatch-api:latest` | `mfg-qc-api:latest` |
+| 宿主端口 | **8010** → 容器 8000 | 8000 → 容器 8000 |
+| 数据卷 | `logi-dispatch-data`、`logi-dispatch-reports` | `mfg-qc-rag_pgdata` 等 |
+
+```bash
+docker compose up -d --build     # 构建并启动，监听 127.0.0.1:8010
+docker compose ps                 # 查看状态（含 healthcheck）
+docker compose logs -f --tail=100
+docker compose down               # 停止（保留数据卷）
+docker compose down -v            # 停止并删除数据卷
+
+# 换端口：API_PORT=8020 docker compose up -d
+# 换基础镜像：BASE_IMAGE=python:3.12-slim docker compose build
+```
+
+冒烟测试指向容器端口：`BASE_URL=http://127.0.0.1:8010 bash scripts/smoke_test.sh`。
+`data/`（合成数据）与 `web/`（前端）已随镜像打包，无需额外挂载。
+
+---
+
+## 7. 配置项
 
 全部阈值集中在 `backend/app/core/config.py`（可用 `.env` 覆盖），便于配置化展示与评测复现。
 
@@ -207,7 +236,7 @@ node scripts/ui_check.mjs
 
 ---
 
-## 7. API 一览
+## 8. API 一览
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -227,7 +256,7 @@ SSE 事件类型：`run_started` / `trace` / `routes` / `replan` / `awaiting_hum
 
 ---
 
-## 8. Agent 与 Harness 设计说明
+## 9. Agent 与 Harness 设计说明
 
 ### 8.1 七个专职 Agent
 
@@ -276,7 +305,7 @@ class Solver(Protocol):
 
 ---
 
-## 9. 评测指标与结果
+## 10. 评测指标与结果
 
 10 个固定场景（5 正常 + 5 异常：延误 / 车辆故障 / 超载 / 爆仓 / 插单），固定随机种子 42，可复现。
 两条链路跑同一批场景：**Harness 链路**（多智能体编排）与**单 Agent 基线**（`HARNESS_ENABLED=false`，有 Key 时调用同一个模型）。
@@ -310,7 +339,7 @@ class Solver(Protocol):
 
 ---
 
-## 10. 简历写法
+## 11. 简历写法
 
 **条目 1（项目主体）**
 
@@ -333,7 +362,7 @@ class Solver(Protocol):
 
 ---
 
-## 11. 面试问答要点
+## 12. 面试问答要点
 
 | 问题 | 回答方向 |
 | --- | --- |
@@ -349,7 +378,7 @@ class Solver(Protocol):
 
 ---
 
-## 12. 与 `mfg-qc-rag` 的对照
+## 13. 与 `mfg-qc-rag` 的对照
 
 | 维度 | mfg-qc-rag | 本项目 |
 | --- | --- | --- |
