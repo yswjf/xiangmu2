@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # 国内网络可改为 docker.m.daocloud.io/library/python:3.12-slim
+        BASE_IMAGE: ${BASE_IMAGE:-docker.m.daocloud.io/library/python:3.12-slim}
     container_name: logi-dispatch-api
     ports:
       - "8000:8000"

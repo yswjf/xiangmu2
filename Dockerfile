@@ -1,4 +1,6 @@
-FROM python:3.12-slim
+# 基础镜像可通过构建参数替换（国内网络建议用镜像源前缀）
+ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
 
 ENV PYTHONUTF8=1 \
     PYTHONIOENCODING=utf-8 \
