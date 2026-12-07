@@ -405,7 +405,7 @@ class Solver(Protocol):
 
 ## 14. 姊妹项目与技术演进线（mfg-qc-rag）
 
-> 姊妹项目仓库在本机 `C:/Users/yangf/mfg-qc-rag`，主题是「RAG + 单智能体 + 制造业质量工程」。
+> 姊妹项目仓库：[yswjf/xiangmu1](https://github.com/yswjf/xiangmu1)，主题是「RAG + 单智能体 + 制造业质量工程」。
 
 **技术演进线**：从「单智能体怎么把知识用好」到「多智能体怎么把流程跑对」。
 
