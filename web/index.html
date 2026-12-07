@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="api-base" content="/api/v1" />
 <title>智慧物流多智能体调度与异常闭环处置</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235b8cff'/%3E%3Cpath d='M7 22h18M9 22V11l7-4 7 4v11' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
 <style>
@@ -169,6 +170,8 @@
   </section>
 </div>
 
+<!-- 前端运行时配置：独立部署时把 apiBase 改成后端地址（需后端放开 CORS） -->
+<script src="/config.js"></script>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

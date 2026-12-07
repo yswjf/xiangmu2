@@ -8,7 +8,7 @@
 #   bash scripts/smoke_test.sh                 # 接口冒烟
 #   cd backend && python -m pytest -q          # 单元测试
 
-.PHONY: help data seed up down logs test eval demo smoke smoke-docker clean
+.PHONY: help data seed up down logs test eval demo smoke smoke-docker web-up web-down clean
 
 help:
 	@echo "make data   生成合成数据（路网/订单/车辆/异常/场景）"
@@ -21,6 +21,8 @@ help:
 	@echo "make demo   跑一次完整调度 + 异常闭环（控制台打印轨迹）"
 	@echo "make smoke  执行接口冒烟测试"
 	@echo "make smoke-docker  对 Docker 容器（8010 端口）执行接口冒烟测试"
+	@echo "make web-up  只启动独立前端（nginx 静态托管，8020 端口）"
+	@echo "make web-down  停止独立前端"
 	@echo "make clean  停止服务并清空数据卷"
 
 data:
@@ -52,6 +54,12 @@ smoke:
 
 smoke-docker:
 	BASE_URL=http://127.0.0.1:8010 bash scripts/smoke_test.sh
+
+web-up:
+	docker compose up -d --build web
+
+web-down:
+	docker compose stop web
 
 clean:
 	docker compose down -v
