@@ -17,12 +17,13 @@ COPY backend/ ./
 COPY data/ /app/data/
 COPY web/ /app/web/
 
-RUN mkdir -p /app/reports
+RUN mkdir -p /app/reports /app/runtime
 
 ENV DATA_DIR=/app/data \
     REPORTS_DIR=/app/reports \
     WEB_DIR=/app/web \
-    SQLITE_PATH=/app/data/logi_dispatch.db
+    RUNTIME_DIR=/app/runtime \
+    SQLITE_PATH=/app/runtime/logi_dispatch.db
 
 EXPOSE 8000
 

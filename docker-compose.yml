@@ -1,9 +1,9 @@
 # 独立于其它项目的 compose 定义：
 #   项目名 logi-dispatch（网络 logi-dispatch_default）
-#   容器名 logi-dispatch-api
-#   镜像名 logi-dispatch-api:latest
-#   宿主端口 API_PORT（默认 8010，避开其它项目占用的 8000）
-#   数据卷 logi-dispatch-data / logi-dispatch-reports（命名卷，不与宿主目录共享）
+#   容器名 logi-dispatch-api / logi-dispatch-web / logi-dispatch-pgvector
+#   镜像名 logi-dispatch-api:latest / logi-dispatch-web:latest
+#   宿主端口 API_PORT（8010）、WEB_PORT（8020）、PGVECTOR_PORT（5433）
+#   数据卷 logi-dispatch-data / logi-dispatch-reports / logi-dispatch-pgdata
 name: logi-dispatch
 
 services:
@@ -33,43 +33,24 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
       # 数据与报告目录（容器内路径）
+      # DATA_DIR 放镜像内置的种子数据（路网/订单/场景/历史案例），
+      # 运行时的 SQLite 与报告单独挂卷，避免卷遮住镜像里的种子文件
       DATA_DIR: /app/data
       REPORTS_DIR: /app/reports
       WEB_DIR: /app/web
-      SQLITE_PATH: /app/data/logi_dispatch.db
+      RUNTIME_DIR: /app/runtime
+      SQLITE_PATH: /app/runtime/logi_dispatch.db
       # 历史案例库 pgvector 后端（连不上时自动退回本地向量检索）
       CASE_PGVECTOR_URL: ${CASE_PGVECTOR_URL:-postgresql+psycopg://logi:logi@pgvector:5432/logidispatch}
       CASE_EMBEDDING_DIM: ${CASE_EMBEDDING_DIM:-512}
       CASE_TOP_K: ${CASE_TOP_K:-3}
     volumes:
-      - logi-dispatch-data:/app/data
+      - logi-dispatch-data:/app/runtime
       - logi-dispatch-reports:/app/reports
     ports:
       - "${API_PORT:-8010}:8000"
     depends_on:
-      # 前端独立部署：nginx 静态托管 + /api 反向代理到 api 容器（前后端解耦）
-  web:
-    build:
-      context: ./web
-      args:
-        BASE_IMAGE: ${NGINX_IMAGE:-docker.m.daocloud.io/library/nginx:alpine}
-    image: logi-dispatch-web:latest
-    container_name: logi-dispatch-web
-    restart: unless-stopped
-    ports:
-      - "${WEB_PORT:-8020}:8080"
-    depends_on:
-      - api
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
-      interval: 20s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    networks:
-      - logi-dispatch
-
-  pgvector:
+      pgvector:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
