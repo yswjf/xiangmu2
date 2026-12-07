@@ -47,7 +47,11 @@ class ResolverAgent(Agent):
             if anomaly_id in handled:
                 continue
             decision = decide_action(anomaly, assignments, vehicles, orders, self.ctx.call_tool)
-            actions.append(self._build_action(anomaly, decision))
+            reference = self._reference(anomaly)
+            if reference.get("cases"):
+                first = reference["cases"][0]
+                decision["rationale"] = f"{decision['rationale']}；参考历史案例：{first['title']}"
+            actions.append(self._build_action(anomaly, decision, reference))
 
         pending = [item for item in actions if item.get("status") == "pending"]
         actions_summary = {"action_count": len(actions), "pending_count": len(pending)}
@@ -78,7 +82,18 @@ class ResolverAgent(Agent):
             "rationale": "人工驳回原处置方案，改为通知客户并持续监控运力",
         }
 
-    def _build_action(self, anomaly: dict, decision: dict) -> dict:
+    def _reference(self, anomaly: dict) -> dict:
+        """检索同类历史案例，供处置决策参考。"""
+        query = f"{anomaly.get('type')} {anomaly.get('target_id')}"
+        result = self.ctx.call_tool(
+            "case.search",
+            {"query": query, "anomaly_type": str(anomaly.get("type", "")), "limit": 2},
+        )
+        if not result.ok:
+            return {}
+        return {"backend": result.value.get("backend", "local"), "cases": result.value.get("cases", [])}
+
+    def _build_action(self, anomaly: dict, decision: dict, reference: dict | None = None) -> dict:
         """构造一条处置动作（含理由与客户话术）。"""
         action_type = str(decision.get("action_type", "notify"))
         params = dict(decision.get("params") or {})
@@ -91,6 +106,7 @@ class ResolverAgent(Agent):
             "params": params,
             "rationale": rationale,
             "customer_message": self._customer_message(anomaly, params),
+            "reference_cases": [item.get("id", "") for item in (reference or {}).get("cases", [])],
             "status": status,
             "severity": str(anomaly.get("severity", "medium")),
         }

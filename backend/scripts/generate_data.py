@@ -21,6 +21,7 @@ if str(BACKEND_DIR) not in sys.path:
 from app.services.scenario import (  # noqa: E402  需要先补 sys.path
     ANOMALY_TEMPLATES,
     DATA_DIR,
+    HISTORICAL_CASES,
     SCENARIOS,
     SEED,
     generate_network,
@@ -78,12 +79,17 @@ def main() -> None:
         json.dumps({"scenarios": list(SCENARIOS)}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    (DATA_DIR / "historical_cases.json").write_text(
+        json.dumps({"cases": list(HISTORICAL_CASES)}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 
     print(f"路网节点 {len(road['nodes'])} 个，边 {len(road['edges'])} 条 -> {DATA_DIR / 'road_network.json'}")
     print(f"订单 {len(orders)} 条 -> {DATA_DIR / 'orders.csv'}")
     print(f"车辆 {len(vehicles)} 辆 -> {DATA_DIR / 'vehicles.csv'}")
     print(f"异常模板 {len(ANOMALY_TEMPLATES)} 个 -> {DATA_DIR / 'anomalies.json'}")
     print(f"评测场景 {len(SCENARIOS)} 个 -> {DATA_DIR / 'scenarios.json'}")
+    print(f"历史案例 {len(HISTORICAL_CASES)} 条 -> {DATA_DIR / 'historical_cases.json'}")
 
 
 if __name__ == "__main__":

@@ -37,17 +37,44 @@ services:
       REPORTS_DIR: /app/reports
       WEB_DIR: /app/web
       SQLITE_PATH: /app/data/logi_dispatch.db
+      # 历史案例库 pgvector 后端（连不上时自动退回本地向量检索）
+      CASE_PGVECTOR_URL: ${CASE_PGVECTOR_URL:-postgresql+psycopg://logi:logi@pgvector:5432/logidispatch}
+      CASE_EMBEDDING_DIM: ${CASE_EMBEDDING_DIM:-512}
+      CASE_TOP_K: ${CASE_TOP_K:-3}
     volumes:
       - logi-dispatch-data:/app/data
       - logi-dispatch-reports:/app/reports
     ports:
       - "${API_PORT:-8010}:8000"
+    depends_on:
+      pgvector:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
       interval: 20s
       timeout: 5s
       retries: 5
       start_period: 10s
+    networks:
+      - logi-dispatch
+
+  pgvector:
+    image: ${PGVECTOR_IMAGE:-docker.m.daocloud.io/pgvector/pgvector:pg16}
+    container_name: logi-dispatch-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGVECTOR_USER:-logi}
+      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD:-logi}
+      POSTGRES_DB: ${PGVECTOR_DB:-logidispatch}
+    ports:
+      - "${PGVECTOR_PORT:-5433}:5432"
+    volumes:
+      - logi-dispatch-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGVECTOR_USER:-logi} -d ${PGVECTOR_DB:-logidispatch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     networks:
       - logi-dispatch
 
@@ -61,3 +88,5 @@ volumes:
     name: logi-dispatch-data
   logi-dispatch-reports:
     name: logi-dispatch-reports
+  logi-dispatch-pgdata:
+    name: logi-dispatch-pgdata

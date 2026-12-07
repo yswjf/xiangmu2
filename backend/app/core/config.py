@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     cost_per_hour: float = 45.0
     anomaly_penalty: float = 120.0
 
+    # ---------- 历史案例库（pgvector，可选）----------
+    # 留空则退回本地 JSON + 哈希向量检索（零依赖，演示与评测均可跑）
+    case_pgvector_url: str = ""
+    case_embedding_dim: int = 512
+    case_top_k: int = 3
+
     # ---------- 评测 ----------
     eval_seed: int = 42
     eval_scenarios_file: str = "scenarios.json"

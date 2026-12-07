@@ -17,6 +17,7 @@ ROUTER_MODULES: tuple[tuple[str, str], ...] = (
     ("app.api.v1.anomaly", "router"),
     ("app.api.v1.human", "router"),
     ("app.api.v1.eval", "router"),
+    ("app.api.v1.case", "router"),
 )
 
 api_router = APIRouter()

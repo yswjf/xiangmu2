@@ -324,3 +324,61 @@ def test_tool_registry_records_calls():
     assert len(recorded) == 1
     assert recorded[0].name == "cost.calc"
     assert recorded[0].ok is True
+
+
+# ---------- 历史案例库（向量检索） ----------
+
+
+def test_hash_embedding_is_deterministic_and_normalized():
+    from app.services.embedding import cosine_similarity, hash_embedding
+
+    left = hash_embedding("车辆抛锚需要改派订单")
+    right = hash_embedding("车辆抛锚需要改派订单")
+    assert left == right
+    assert len(left) == 512
+    assert math.isclose(cosine_similarity(left, right), 1.0, rel_tol=1e-9)
+    assert math.isclose(sum(value * value for value in left), 1.0, rel_tol=1e-6)
+
+
+def test_hash_embedding_differs_for_different_text():
+    from app.services.embedding import cosine_similarity, hash_embedding
+
+    left = hash_embedding("车辆抛锚需要改派订单")
+    right = hash_embedding("仓库爆仓需要暂缓插单")
+    assert cosine_similarity(left, right) < 0.9
+
+
+def test_case_search_tool_returns_ranked_similar_cases():
+    from app.tools import cases  # noqa: F401  触发注册
+
+    from app.harness.tool_registry import TOOL_REGISTRY
+
+    result = TOOL_REGISTRY.call(
+        "case.search", {"query": "车辆半路抛锚", "anomaly_type": "vehicle_breakdown", "limit": 3}
+    )
+    assert result.ok is True
+    cases = result.value["cases"]
+    assert cases
+    assert all(item["anomaly_type"] == "vehicle_breakdown" for item in cases)
+    scores = [item["score"] for item in cases]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_case_search_tool_rejects_bad_params():
+    from app.tools import cases  # noqa: F401  触发注册
+
+    from app.harness.tool_registry import TOOL_REGISTRY
+
+    result = TOOL_REGISTRY.call("case.search", {"limit": 99})
+    assert result.ok is False
+    assert "参数校验失败" in result.error
+
+
+def test_historical_case_texts_have_no_digits():
+    """历史案例标题与摘要不能含数字，否则会破坏报告的数值接地性。"""
+    from app.services.scenario import HISTORICAL_CASES
+
+    assert HISTORICAL_CASES
+    for item in HISTORICAL_CASES:
+        assert not any(char.isdigit() for char in item["title"]), item["title"]
+        assert not any(char.isdigit() for char in item["summary"]), item["summary"]

@@ -54,6 +54,12 @@
   button:disabled { opacity: .5; cursor: not-allowed; }
   button.ghost { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); font-weight: 500; }
   .row { display: flex; gap: 8px; }
+  .row input[type="text"] { flex: 1; }
+  .case { border-top: 1px solid var(--border); padding: 8px 0; font-size: 12.5px; }
+  .case:first-child { border-top: 0; }
+  .case .t { color: var(--text); font-weight: 600; }
+  .case .m { color: var(--muted); margin-top: 2px; }
+  .case .score { color: var(--accent); font: 11px var(--mono); }
   .row button { margin-top: 10px; }
   #map { width: 100%; height: 460px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border); }
   .timeline { max-height: 620px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
@@ -152,6 +158,14 @@
   <section class="card">
     <h2>运行指标</h2>
     <pre class="report" id="metrics">—</pre>
+  </section>
+  <section class="card">
+    <h2>历史异常案例库 <span class="badge" id="caseBackend">…</span></h2>
+    <div class="row">
+      <input type="text" id="caseQuery" placeholder="输入异常描述，检索相似历史处置案例" />
+      <button class="ghost" id="caseSearch" style="width:auto;margin-top:0;padding:7px 12px">检索</button>
+    </div>
+    <div id="caseList"><p class="muted">加载中…</p></div>
   </section>
 </div>
 

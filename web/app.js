@@ -57,6 +57,11 @@ async function init() {
     el("hint").textContent = `场景加载失败：${error.message}`;
   }
 
+  loadCases();
+  el("caseSearch").addEventListener("click", searchCases);
+  el("caseQuery").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") searchCases();
+  });
   el("start").addEventListener("click", startRun);
   el("reset").addEventListener("click", clearTimeline);
   el("eval").addEventListener("click", runEval);
@@ -293,6 +298,54 @@ async function runEval() {
   } catch (error) {
     el("hint").textContent = `评测失败：${error.message}`;
   }
+}
+
+/* ---------- 历史案例库 ---------- */
+
+async function loadCases() {
+  try {
+    const info = await api("/cases/backend");
+    el("caseBackend").textContent =
+      `${info.backend === "pgvector" ? "pgvector" : "本地向量"} · ${info.case_count} 条`;
+    const list = await api("/cases?limit=6");
+    renderCases(list, false);
+  } catch (error) {
+    el("caseList").innerHTML = `<p class="muted">案例库加载失败：${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function searchCases() {
+  const query = el("caseQuery").value.trim();
+  el("caseList").innerHTML = '<p class="muted">检索中…</p>';
+  try {
+    const results = await api("/cases/search", {
+      method: "POST",
+      body: JSON.stringify({ query, limit: 5 }),
+    });
+    renderCases(results, true);
+  } catch (error) {
+    el("caseList").innerHTML = `<p class="muted">检索失败：${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function renderCases(items, scored) {
+  if (!items || !items.length) {
+    el("caseList").innerHTML = '<p class="muted">没有相似案例。</p>';
+    return;
+  }
+  el("caseList").innerHTML = items
+    .map(
+      (item) => `<div class="case">
+        <div class="t">${escapeHtml(item.title)}${
+          scored ? `<span class="score">　相似度 ${Number(item.score || 0).toFixed(3)}</span>` : ""
+        }</div>
+        <div class="m">${escapeHtml(item.anomaly_type)} · ${escapeHtml(item.action || "-")}${
+          item.occurred_at ? " · " + escapeHtml(item.occurred_at) : ""
+        }</div>
+        <div class="m">${escapeHtml(item.summary || "")}</div>
+      </div>`,
+    )
+    .join("");
 }
 
 /* ---------- SVG 路线图 ---------- */

@@ -144,14 +144,14 @@ def _reassign_decision(
         return {
             "action_type": "notify",
             "params": {"vehicle_id": vehicle_id},
-            "rationale": f"车辆 {vehicle_id} {label}但没有待转移订单，先通知客户",
+            "rationale": f"车辆 {vehicle_id} {label}，但没有待转移订单，先通知客户",
         }
     moves = plan_redistribution(assignments, vehicles, orders, vehicle_id, moving, checker)
     if not moves:
         return {
             "action_type": "escalate",
             "params": {"vehicle_id": vehicle_id},
-            "rationale": f"车辆 {vehicle_id} {label}且没有其他车辆可以承接 {len(moving)} 条订单，需人工调度",
+            "rationale": f"车辆 {vehicle_id} {label}，且没有其他车辆可以承接 {len(moving)} 条订单，需人工调度",
         }
     targets = "、".join(move["to_vehicle"] for move in moves)
     return {
@@ -189,16 +189,16 @@ def decide_action(
     vehicle_id = str(anomaly.get("target_id", ""))
     if anomaly_type == "vehicle_breakdown":
         return _reassign_decision(
-            anomaly, assignments, vehicles, orders, checker, "发生故障，"
+            anomaly, assignments, vehicles, orders, checker, "发生故障"
         )
     if anomaly_type == "delay":
         return _reassign_decision(
-            anomaly, assignments, vehicles, orders, checker, "预计送达时间超出订单时间窗，"
+            anomaly, assignments, vehicles, orders, checker, "预计送达时间超出订单时间窗"
         )
     if anomaly_type == "overload":
         moving = _source_orders(assignments, vehicle_id)[-1:]
         return _reassign_decision(
-            anomaly, assignments, vehicles, orders, checker, "装载超出额定载重，", order_ids=moving
+            anomaly, assignments, vehicles, orders, checker, "装载超出额定载重", order_ids=moving
         )
     if anomaly_type == "capacity_surge":
         return {

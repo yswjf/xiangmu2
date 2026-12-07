@@ -5,3 +5,5 @@ pydantic>=2.14.0
 pydantic-settings>=2.16.0
 SQLAlchemy>=2.1.0
 pytest>=9.2.0
+# 历史案例库 pgvector 后端（留空 CASE_PGVECTOR_URL 时不会用到）
+psycopg[binary]>=3.2.0
