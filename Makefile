@@ -8,7 +8,7 @@
 #   bash scripts/smoke_test.sh                 # 接口冒烟
 #   cd backend && python -m pytest -q          # 单元测试
 
-.PHONY: help data seed up down logs test eval demo smoke smoke-docker web-up web-down clean
+.PHONY: help data seed up down logs test eval eval-gate demo smoke smoke-docker web-up web-down clean
 
 help:
 	@echo "make data   生成合成数据（路网/订单/车辆/异常/场景）"
@@ -45,6 +45,9 @@ test:
 
 eval:
 	docker compose run --rm api python scripts/run_eval.py
+
+eval-gate:
+	docker compose run --rm api python scripts/check_eval_gates.py
 
 demo:
 	docker compose run --rm api python scripts/run_demo.py
