@@ -31,6 +31,14 @@ class EtaEstimatorAgent(Agent):
         routes = self.ctx.read("routes") or []
         vehicles = {str(item.get("id")): item for item in (self.ctx.read("vehicles") or [])}
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
+        anomalies = self.ctx.read("anomalies") or []
+
+        # 异常按目标车辆归集，用于计算该车的异常罚金
+        anomalies_by_vehicle: dict[str, int] = {}
+        for anomaly in anomalies:
+            target = str(anomaly.get("target_id", "") or "")
+            if target:
+                anomalies_by_vehicle[target] = anomalies_by_vehicle.get(target, 0) + 1
 
         estimates: list[dict] = []
         total_distance = 0.0
@@ -49,7 +57,7 @@ class EtaEstimatorAgent(Agent):
                     "order_id": str(stop.get("order_id", "")),
                     "kind": str(stop.get("kind", "delivery")),
                     "tw_end": float(stop.get("tw_end", 0.0) or 0.0),
-                    "service_min": 10.0,
+                    "service_min": settings.service_time_min,
                 }
                 for stop in route.get("stops", [])
             ]
@@ -72,13 +80,14 @@ class EtaEstimatorAgent(Agent):
                 float(orders.get(str(order_id), {}).get("weight_kg", 0.0) or 0.0)
                 for order_id in route.get("order_ids", [])
             )
+            anomaly_count = anomalies_by_vehicle.get(vehicle_id, 0)
             cost_result = self.ctx.call_tool(
                 "cost.calc",
                 {
                     "distance_km": float(estimate.get("total_distance_km", 0.0)),
                     "duration_h": float(estimate.get("total_duration_h", 0.0)),
                     "load_kg": load,
-                    "anomaly_count": 0,
+                    "anomaly_count": anomaly_count,
                 },
             )
             cost = cost_result.value if cost_result.ok else {}

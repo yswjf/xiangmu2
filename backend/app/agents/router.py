@@ -69,6 +69,15 @@ class RouterAgent(Agent):
                     "start_node": str(vehicle.get("start_node", "")),
                     "stops": [key for key, _ in slots],
                     "stop_nodes": [info["node"] for _, info in slots],
+                    # 取货必须早于送货：把 (取货槽位, 送货槽位) 作为先后约束传给求解器
+                    "precedence_pairs": [
+                        [f"{order_id}:P", f"{order_id}:D"] for order_id in order_ids
+                    ],
+                    # 时间窗：送货槽位带截止时刻，供求解器做超时最小化
+                    "stop_tw_end": [info["tw_end"] for _, info in slots],
+                    "speed_kmh": float(vehicle.get("speed_kmh", 30.0) or 30.0),
+                    "service_min": settings.service_time_min,
+                    "start_hour": settings.shift_start_hour,
                     "solver": settings.solver_name,
                 },
             )

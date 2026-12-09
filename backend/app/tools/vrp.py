@@ -24,12 +24,19 @@ class Solver(Protocol):
 
     name: str
 
-    def solve(self, start_node: str, stops: list[str], distance: DistanceFn) -> list[str]:
+    def solve(
+        self,
+        start_node: str,
+        stops: list[str],
+        distance: DistanceFn,
+        precedence: dict[str, str] | None = None,
+    ) -> list[str]:
         """给出站点访问顺序。
 
         :param start_node: 起点节点
         :param stops: 待访问站点
         :param distance: 距离查询函数
+        :param precedence: 先后约束映射，``{后继槽位: 前驱槽位}``
         :return: 站点访问顺序
         """
         ...
@@ -53,18 +60,30 @@ def _tour_length(sequence: list[str], start_node: str, distance: DistanceFn) -> 
 
 
 class GreedyTwoOptSolver:
-    """贪心插入构造初始解 + 2-opt 局部优化。"""
+    """贪心插入构造初始解 + 2-opt 局部优化（支持先后约束）。
+
+    先后约束（如"先取货后送货"）在两个阶段都被强制满足：
+    贪心插入只尝试满足约束的插入位置，2-opt 会跳过破坏约束的反转。
+    """
 
     name = "greedy_2opt"
 
-    def solve(self, start_node: str, stops: list[str], distance: DistanceFn) -> list[str]:
+    def solve(
+        self,
+        start_node: str,
+        stops: list[str],
+        distance: DistanceFn,
+        precedence: dict[str, str] | None = None,
+    ) -> list[str]:
         """求解访问顺序。
 
         :param start_node: 起点节点
         :param stops: 待访问站点
         :param distance: 距离查询函数
+        :param precedence: 先后约束映射，``{后继槽位: 前驱槽位}``
         :return: 站点访问顺序
         """
+        precedence = precedence or {}
         remaining = list(stops)
         sequence: list[str] = []
         while remaining:
@@ -73,6 +92,10 @@ class GreedyTwoOptSolver:
             best_cost = None
             for index, stop in enumerate(remaining):
                 for position in range(len(sequence) + 1):
+                    if not _insertion_respects_precedence(
+                        sequence, position, stop, precedence
+                    ):
+                        continue
                     before = sequence[position - 1] if position > 0 else start_node
                     after = sequence[position] if position < len(sequence) else start_node
                     cost = distance(before, stop) + distance(stop, after) - distance(before, after)
@@ -80,18 +103,184 @@ class GreedyTwoOptSolver:
                         best_cost = cost
                         best_index = index
                         best_position = position
+            if best_cost is None:
+                # 所有插入位置都违反先后约束（约束成环）：放弃该站点，
+                # 交由调用方的守卫环节暴露为异常，而不是静默产出非法顺序。
+                logger.warning("站点 %s 无满足先后约束的插入位置，已跳过", remaining[best_index])
+                remaining.pop(best_index)
+                continue
             sequence.insert(best_position, remaining.pop(best_index))
-        return two_opt(sequence, start_node, distance)
+        return two_opt(sequence, start_node, distance, precedence)
 
 
-def two_opt(sequence: list[str], start_node: str, distance: DistanceFn) -> list[str]:
+def _insertion_respects_precedence(
+    sequence: list[str], position: int, stop: str, precedence: dict[str, str]
+) -> bool:
+    """判断把 ``stop`` 插入到 ``sequence`` 的第 ``position`` 位是否满足先后约束。
+
+    需要同时满足两点：
+    1. ``stop`` 的前驱（若有）必须已经出现在序列中，且位于插入位置之前；
+    2. 以 ``stop`` 为前驱的后继（若有）不能已经出现在插入位置之前。
+
+    :param sequence: 当前已排定的站点序列
+    :param position: 插入位置（0 表示插到最前）
+    :param stop: 待插入站点
+    :param precedence: 先后约束映射，``{后继: 前驱}``
+    :return: 是否满足约束
+    """
+    if not precedence:
+        return True
+
+    predecessor = precedence.get(stop)
+    if predecessor is not None:
+        if predecessor not in sequence:
+            # 前驱还没排定，暂不能插入
+            return False
+        if sequence.index(predecessor) >= position:
+            return False
+
+    for successor, pred in precedence.items():
+        if pred != stop:
+            continue
+        if successor in sequence and sequence.index(successor) < position:
+            # 后继已经在前面，插入后就会破坏"前在先后"的约束
+            return False
+    return True
+
+
+def respects_precedence(sequence: list[str], precedence: dict[str, str]) -> bool:
+    """校验整个序列是否满足先后约束。
+
+    :param sequence: 站点序列
+    :param precedence: 先后约束映射，``{后继: 前驱}``
+    :return: 全部约束是否满足
+    """
+    if not precedence:
+        return True
+    position = {stop: index for index, stop in enumerate(sequence)}
+    for successor, predecessor in precedence.items():
+        if successor not in position or predecessor not in position:
+            return False
+        if position[successor] < position[predecessor]:
+            return False
+    return True
+
+
+def schedule_lateness(
+    sequence: list[str],
+    start_node: str,
+    distance: DistanceFn,
+    tw_end_of: dict[str, float],
+    speed_kmh: float,
+    service_min: float,
+    start_hour: float,
+) -> tuple[float, int]:
+    """按给定顺序推算到达时刻，返回总超时分钟数与超时站点数。
+
+    与 :mod:`app.tools.eta` 使用同一套算术（行驶时间 + 站点作业时长），
+    但这里是纯函数、不经过工具注册表，供求解器在搜索过程中反复调用。
+
+    :param sequence: 站点序列
+    :param start_node: 起点
+    :param distance: 距离查询函数
+    :param tw_end_of: 站点 -> 时间窗上限（小时）；取不到或非正数表示该站点不受限
+    :param speed_kmh: 车辆速度（km/h）
+    :param service_min: 单站点作业时长（分钟）
+    :param start_hour: 出班时刻（小时）
+    :return: ``(总超时分钟数, 超时站点数)``
+    """
+    if not sequence or speed_kmh <= 0:
+        return 0.0, 0
+    cursor = start_hour
+    previous = start_node
+    total_late = 0.0
+    late_count = 0
+    for stop in sequence:
+        leg = max(0, distance(previous, stop))
+        arrival = cursor + leg / speed_kmh
+        deadline = tw_end_of.get(stop, 0.0)
+        if deadline > 0 and arrival > deadline:
+            total_late += (arrival - deadline) * 60.0
+            late_count += 1
+        cursor = arrival + service_min / 60.0
+        previous = stop
+    return round(total_late, 3), late_count
+
+
+def repair_lateness(
+    sequence: list[str],
+    start_node: str,
+    distance: DistanceFn,
+    tw_end_of: dict[str, float],
+    speed_kmh: float,
+    service_min: float,
+    start_hour: float,
+    precedence: dict[str, str] | None = None,
+    max_rounds: int = 6,
+) -> list[str]:
+    """在保持先后约束的前提下，用局部移动消除超时。
+
+    以「总超时分钟数」为目标做下降式搜索：不断尝试把某个站点移到别的位置，
+    只要总超时下降就接受该移动。纯距离最优的 2-opt 不考虑时间窗，
+    这一步把时间窗纳入求解，避免产出物理上无法按时送达的路线。
+
+    :param sequence: 初始站点序列
+    :param start_node: 起点
+    :param distance: 距离查询函数
+    :param tw_end_of: 站点 -> 时间窗上限（小时）
+    :param speed_kmh: 车辆速度（km/h）
+    :param service_min: 单站点作业时长（分钟）
+    :param start_hour: 出班时刻（小时）
+    :param precedence: 先后约束映射，``{后继: 前驱}``
+    :param max_rounds: 最大迭代轮数
+    :return: 优化后的站点序列
+    """
+    precedence = precedence or {}
+    if not tw_end_of or speed_kmh <= 0:
+        return list(sequence)
+    best = list(sequence)
+    best_late, _ = schedule_lateness(
+        best, start_node, distance, tw_end_of, speed_kmh, service_min, start_hour
+    )
+    for _ in range(max_rounds):
+        improved = False
+        for source in range(len(best)):
+            for target in range(len(best)):
+                if source == target:
+                    continue
+                candidate = list(best)
+                item = candidate.pop(source)
+                candidate.insert(target, item)
+                if not respects_precedence(candidate, precedence):
+                    continue
+                late, _ = schedule_lateness(
+                    candidate, start_node, distance, tw_end_of, speed_kmh, service_min, start_hour
+                )
+                if late < best_late - 1e-6:
+                    best, best_late = candidate, late
+                    improved = True
+        if not improved:
+            break
+    return best
+
+
+def two_opt(
+    sequence: list[str],
+    start_node: str,
+    distance: DistanceFn,
+    precedence: dict[str, str] | None = None,
+) -> list[str]:
     """2-opt 局部优化：反转任意区间以缩短回路长度。
+
+    反转会破坏先后约束的候选解会被跳过。
 
     :param sequence: 站点顺序
     :param start_node: 起点
     :param distance: 距离查询函数
+    :param precedence: 先后约束映射，``{后继: 前驱}``
     :return: 优化后的顺序
     """
+    precedence = precedence or {}
     best = list(sequence)
     best_length = _tour_length(best, start_node, distance)
     improved = True
@@ -100,6 +289,8 @@ def two_opt(sequence: list[str], start_node: str, distance: DistanceFn) -> list[
         for i in range(len(best) - 1):
             for j in range(i + 1, len(best)):
                 candidate = best[:i] + best[i : j + 1][::-1] + best[j + 1 :]
+                if not respects_precedence(candidate, precedence):
+                    continue
                 length = _tour_length(candidate, start_node, distance)
                 if length < best_length:
                     best, best_length = candidate, length
@@ -153,15 +344,71 @@ def solve(params: VrpSolveParams) -> dict:
     if params.stop_nodes and len(params.stop_nodes) == len(slots):
         node_of = dict(zip(slots, params.stop_nodes))
 
+    # 先后约束：[{前, 后}] -> {后: 前}
+    precedence: dict[str, str] = {}
+    for pair in params.precedence_pairs or []:
+        if len(pair) == 2 and pair[0] and pair[1]:
+            precedence[pair[1]] = pair[0]
+
     def slot_distance(a: str, b: str) -> int:
         return network.distance(node_of.get(a, a), node_of.get(b, b))
 
-    sequence = solver.solve(params.start_node, slots, slot_distance)
+    # 时间窗：只有送货槽位有截止时刻，取货槽位不受限
+    tw_end_of: dict[str, float] = {}
+    if params.stop_tw_end and len(params.stop_tw_end) == len(slots):
+        for slot, deadline in zip(slots, params.stop_tw_end):
+            if deadline and deadline > 0:
+                tw_end_of[slot] = float(deadline)
+
+    sequence = solver.solve(params.start_node, slots, slot_distance, precedence)
+
+    # 时间窗修复：纯距离最优的 2-opt 不考虑时间窗，这里再做一轮以超时为目标的
+    # 局部搜索，把超时降到最低（仍然保持先后约束）。
+    late_min_before, late_count_before = schedule_lateness(
+        sequence,
+        params.start_node,
+        slot_distance,
+        tw_end_of,
+        params.speed_kmh,
+        params.service_min,
+        params.start_hour,
+    )
+    sequence = repair_lateness(
+        sequence,
+        params.start_node,
+        slot_distance,
+        tw_end_of,
+        params.speed_kmh,
+        params.service_min,
+        params.start_hour,
+        precedence,
+    )
+    late_min_after, late_count_after = schedule_lateness(
+        sequence,
+        params.start_node,
+        slot_distance,
+        tw_end_of,
+        params.speed_kmh,
+        params.service_min,
+        params.start_hour,
+    )
+
     return {
         "solver": solver.name,
         "start_node": params.start_node,
         "stops": sequence,
         "total_distance_km": _tour_length(sequence, params.start_node, slot_distance),
+        "precedence_violations": sorted(
+            f"{pred}->{succ}"
+            for succ, pred in precedence.items()
+            if succ in sequence
+            and pred in sequence
+            and sequence.index(succ) < sequence.index(pred)
+        ),
+        "late_count": late_count_after,
+        "max_late_min": round(late_min_after, 1),
+        "late_min_before_repair": round(late_min_before, 1),
+        "late_count_before_repair": late_count_before,
     }
 
 

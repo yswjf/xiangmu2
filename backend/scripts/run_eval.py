@@ -4,6 +4,7 @@
 
     python backend/scripts/run_eval.py
     python backend/scripts/run_eval.py --chains harness
+    python backend/scripts/run_eval.py --name eval_with_llm
 """
 from __future__ import annotations
 
@@ -37,6 +38,11 @@ def main() -> None:
         help="要跑的链路",
     )
     parser.add_argument("--no-report", action="store_true", help="不写 Markdown 报告")
+    parser.add_argument(
+        "--name",
+        default="eval_latest",
+        help="报告文件名主干（不含扩展名）；演示模式与真实模型可并列保存",
+    )
     args = parser.parse_args()
 
     setup_logging()
@@ -45,7 +51,7 @@ def main() -> None:
     result = run_evaluation(tuple(args.chains))
     print(render_markdown(result))
     if not args.no_report:
-        path = write_report(result)
+        path = write_report(result, name=args.name)
         print(f"报告已写入：{path}")
 
 

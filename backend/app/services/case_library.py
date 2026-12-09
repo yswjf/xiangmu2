@@ -114,14 +114,21 @@ class CaseLibrary:
                         """
                     )
                 )
-                conn.execute(text("DELETE FROM historical_cases"))
+                # 幂等灌数据：只插入缺失的 id，并更新已存在行的内容与向量。
+                # 这里原本是「先 DELETE 全表再重新插入」——每次进程启动后第一次
+                # 检索都会清空并重建整张表，生产上既浪费又危险（并发检索会看到空表）。
                 for item in load_cases():
                     vector = item.get("embedding") or hash_embedding(item.get("content", ""), self.dim)
                     conn.execute(
                         text(
                             "INSERT INTO historical_cases "
                             "(id, title, anomaly_type, summary, content, action, occurred_at, embedding) "
-                            "VALUES (:id, :title, :type, :summary, :content, :action, :occurred_at, CAST(:vec AS vector))"
+                            "VALUES (:id, :title, :type, :summary, :content, :action, :occurred_at, CAST(:vec AS vector)) "
+                            "ON CONFLICT (id) DO UPDATE SET "
+                            "title = EXCLUDED.title, anomaly_type = EXCLUDED.anomaly_type, "
+                            "summary = EXCLUDED.summary, content = EXCLUDED.content, "
+                            "action = EXCLUDED.action, occurred_at = EXCLUDED.occurred_at, "
+                            "embedding = EXCLUDED.embedding"
                         ),
                         {
                             "id": item.get("id", ""),

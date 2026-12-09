@@ -31,6 +31,17 @@ class VrpSolveParams(BaseModel):
         description="与 stops 一一对应的真实节点 ID；为空时把 stops 当作节点 ID",
     )
     solver: str = Field(default="greedy_2opt", description="求解器名称（可插拔）")
+    precedence_pairs: list[list[str]] = Field(
+        default_factory=list,
+        description="先后约束；每一对 [前, 后] 表示「后」必须排在「前」之后（如取货早于送货）",
+    )
+    stop_tw_end: list[float] = Field(
+        default_factory=list,
+        description="与 stops 一一对应的送货时间窗上限（小时，24 小时制小数）；为空则不做时间窗约束",
+    )
+    speed_kmh: float = Field(default=0.0, description="车辆速度（km/h），用于推算到达时刻")
+    service_min: float = Field(default=0.0, description="单站点作业时长（分钟）")
+    start_hour: float = Field(default=0.0, description="出班时刻（小时）")
 
 
 class VrpReassignParams(BaseModel):

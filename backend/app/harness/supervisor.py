@@ -205,6 +205,8 @@ class Supervisor:
         for attempt in range(2):
             guard = self.ctx.guardrails.validate(name, result.payload, self.ctx.blackboard)
             if guard.ok:
+                # 重做成功：清空上一轮的违规记录，避免把已修复的问题记进轨迹
+                violations = []
                 break
             violations = guard.violations
             self.guardrail_failures += 1
@@ -213,6 +215,12 @@ class Supervisor:
             if attempt == 0:
                 result = agent.run()
         latency_ms = int((time.perf_counter() - started) * 1000)
+
+        # 重做后仍不通过：丢弃该 Agent 的写入结果，回退到确定性模板，
+        # 不让非法数据进入黑板（校验失败即打回，最多重做一次）。
+        if violations:
+            logger.warning("%s 守卫重做后仍未通过，丢弃本次写入：%s", name, violations)
+            result = self._fallback_result(agent, result, violations)
 
         for key, value in result.writes.items():
             self.ctx.write(key, value, name)
@@ -248,6 +256,30 @@ class Supervisor:
                 },
             )
         return result
+
+    def _fallback_result(self, agent: Agent, result: AgentResult, violations: list[str]) -> AgentResult:
+        """构造守卫校验失败后的降级结果。
+
+        重做一次仍未通过时，丢弃原结果并退回确定性模板：
+        保留 Agent 的动作名与摘要，但清空待写回黑板的数据与解释文本，
+        避免非法数据进入黑板。
+
+        :param agent: 执行的 Agent
+        :param result: 原始执行结果
+        :param violations: 触发降级的违规说明
+        :return: 降级后的结果
+        """
+        logger.warning("%s 降级为确定性模板", agent.name)
+        return AgentResult(
+            agent=result.agent,
+            action=result.action,
+            payload={},
+            writes={},
+            summary=f"{result.summary}（守卫校验未通过，已降级为确定性模板）",
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            llm_mock=result.llm_mock,
+        )
 
     def _input_summary(self, name: str) -> str:
         """生成步骤输入摘要。

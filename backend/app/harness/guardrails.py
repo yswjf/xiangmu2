@@ -94,6 +94,39 @@ class Guardrails:
                 )
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 
+    def check_precedence(self, routes: list[dict]) -> GuardrailResult:
+        """校验路线上每个订单都是"先取货、后送货"。
+
+        违反先后约束的路线在现实中无法执行（车还没装上货就要卸货），
+        属于硬约束，必须在写回黑板前拦下。
+
+        :param routes: 路线列表
+        :return: 校验结果
+        """
+        violations: list[str] = []
+        checked: list[str] = []
+        for route in routes:
+            vehicle_id = str(route.get("vehicle_id", ""))
+            checked.append(vehicle_id)
+            stops = route.get("stops") or []
+            positions: dict[str, dict[str, int]] = {}
+            for index, stop in enumerate(stops):
+                order_id = str(stop.get("order_id", ""))
+                kind = str(stop.get("kind", ""))
+                if not order_id or kind not in {"pickup", "delivery"}:
+                    continue
+                positions.setdefault(order_id, {})[kind] = index
+            for order_id, kinds in positions.items():
+                pickup = kinds.get("pickup")
+                delivery = kinds.get("delivery")
+                if pickup is None or delivery is None:
+                    continue
+                if delivery < pickup:
+                    violations.append(
+                        f"车辆 {vehicle_id} 订单 {order_id} 先送货后取货（违反先后约束）"
+                    )
+        return GuardrailResult(ok=not violations, violations=violations, checked=checked)
+
     def check_orders(self, orders: list[dict]) -> GuardrailResult:
         """校验订单解析结果的字段完整性。
 
@@ -200,6 +233,10 @@ class Guardrails:
                 payload.get("assignments") or [], blackboard.read("vehicles") or []
             )
         if agent == "router":
+            return self.check_precedence(payload.get("routes") or [])
+        if agent == "eta_estimator":
+            # 时间窗校验放在 ETA 之后：只有算完到达时刻才知道是否超时，
+            # 路由阶段（router）尚未产生 arrival_hour。
             return self.check_window(payload.get("routes") or [])
         if agent == "anomaly_detector":
             return self.check_anomalies(payload.get("anomalies") or [])

@@ -39,6 +39,7 @@ TARGETS: dict[str, float] = {
     "重规划成功率": 0.90,
     "平均耗时（ms）": 1000.0,
     "人工审批拦截率": 1.00,
+    "路线合法率": 1.00,
 }
 
 
@@ -66,6 +67,8 @@ class ScenarioResult:
     risky_intercepted: int = 0
     replan_needed: bool = False
     replan_ok: bool = False
+    precedence_violations: int = 0
+    order_pairs: int = 0
 
     @property
     def grounding_ratio(self) -> float:
@@ -107,6 +110,19 @@ class ScenarioResult:
             return 1.0
         return round(self.tool_calls_valid / self.tool_calls, 4)
 
+    @property
+    def route_validity(self) -> float:
+        """路线合法率：满足「先取货后送货」的订单对占比。
+
+        这是一个**不自证**的指标：它直接检查产出路线在现实中能否执行，
+        与模型是否输出得漂亮无关。
+
+        :return: 比例（无订单对时返回 1.0）
+        """
+        if self.order_pairs <= 0:
+            return 1.0
+        return round(1.0 - self.precedence_violations / self.order_pairs, 4)
+
 
 @dataclass
 class ChainMetrics:
@@ -123,6 +139,7 @@ class ChainMetrics:
     replan_rate: float = 1.0
     avg_duration_ms: float = 0.0
     approval_rate: float = 1.0
+    route_validity: float = 1.0
     details: list[ScenarioResult] = field(default_factory=list)
 
 
@@ -181,6 +198,26 @@ def _harness_result(
         else:
             compliant += 1
 
+    # 路线合法性：直接检查产出路线里"先取货后送货"是否被满足（不自证指标）
+    routes = blackboard.read("routes") or []
+    precedence_violations = 0
+    order_pairs = 0
+    for route in routes:
+        positions: dict[str, dict[str, int]] = {}
+        for index, stop in enumerate(route.get("stops") or []):
+            order_id = str(stop.get("order_id", ""))
+            kind = str(stop.get("kind", ""))
+            if order_id and kind in {"pickup", "delivery"}:
+                positions.setdefault(order_id, {})[kind] = index
+        for kinds in positions.values():
+            pickup = kinds.get("pickup")
+            delivery = kinds.get("delivery")
+            if pickup is None or delivery is None:
+                continue
+            order_pairs += 1
+            if delivery < pickup:
+                precedence_violations += 1
+
     replan_types = {"reassign", "split", "reroute"}
     replan_needed = any(
         str(item.get("action_type", "")) in replan_types
@@ -208,6 +245,8 @@ def _harness_result(
         risky_intercepted=len(intercepted),
         replan_needed=replan_needed,
         replan_ok=replan_needed and outcome.replans >= 1 and outcome.status == "done",
+        precedence_violations=precedence_violations,
+        order_pairs=order_pairs,
     )
 
 
@@ -300,6 +339,12 @@ def _aggregate(chain: str, results: list[ScenarioResult]) -> ChainMetrics:
     metrics.approval_rate = (
         round(sum(item.risky_intercepted for item in results) / total_risky, 4) if total_risky else 1.0
     )
+    total_pairs = sum(item.order_pairs for item in results)
+    metrics.route_validity = (
+        round(1.0 - sum(item.precedence_violations for item in results) / total_pairs, 4)
+        if total_pairs
+        else 1.0
+    )
     return metrics
 
 
@@ -385,7 +430,7 @@ def render_markdown(result: dict) -> str:
     lines.append(f"- 路径求解器：{result['solver']}")
     lines.append(
         "- 大模型模式："
-        + ("演示模式（未配置 DEEPSEEK_API_KEY，使用确定性模板输出）" if result["llm_mock"] else "真实模型调用")
+        + ("演示模式（未配置 LLM_API_KEY，使用确定性模板输出）" if result["llm_mock"] else "真实模型调用")
     )
     lines.append(f"- 总耗时：{result['elapsed_ms']} ms")
     lines.append("")
@@ -401,8 +446,9 @@ def render_markdown(result: dict) -> str:
         ("异常处置合规率", "compliance", "≥ {TARGETS[异常处置合规率]:.2f}", 4),
         ("平均 Agent 步数", "avg_steps", "≤ {TARGETS[平均 Agent 步数]:.0f}", 2),
         ("重规划成功率", "replan_rate", "≥ {TARGETS[重规划成功率]:.2f}", 4),
-        ("平均耗时（ms）", "avg_duration_ms", "< {TARGETS[平均耗时（ms）]:.0f}", 1),
+        ("平均耗时（ms，演示模式）", "avg_duration_ms", "< {TARGETS[平均耗时（ms）]:.0f}", 1),
         ("人工审批拦截率", "approval_rate", "= {TARGETS[人工审批拦截率]:.2f}", 4),
+        ("路线合法率（先取货后送货）", "route_validity", "= {TARGETS[路线合法率]:.2f}", 4),
     ]
     for label, attr, target_fmt, digits in rows:
         target = target_fmt.format(TARGETS=TARGETS)
@@ -451,22 +497,27 @@ def render_markdown(result: dict) -> str:
             f"- 平均 Agent 步数：Harness {harness.avg_steps:.2f} 步，基线 {baseline.avg_steps:.2f} 步；"
             f"异常场景重规划成功率 {harness.replan_rate:.2f}。"
         )
+        lines.append(
+            f"- 路线合法率（先取货后送货）：Harness {harness.route_validity:.4f}，"
+            f"基线 {baseline.route_validity:.4f}（基线不做路径规划，无路线可校验）。"
+        )
     lines.append("")
     return "\n".join(lines)
 
 
-def write_report(result: dict, directory: str | None = None) -> str:
+def write_report(result: dict, directory: str | None = None, name: str = "eval_latest") -> str:
     """把评测报告写入 Markdown 文件。
 
     :param result: 评测结果
     :param directory: 输出目录，缺省取配置中的 reports_dir
+    :param name: 文件名主干（不含扩展名）；演示模式与真实模型两份报告可并列保存
     :return: 报告文件路径
     """
     target_dir = Path(directory or settings.reports_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
-    path = target_dir / "eval_latest.md"
+    path = target_dir / f"{name}.md"
     path.write_text(render_markdown(result), encoding="utf-8")
-    (target_dir / "eval_latest.json").write_text(
+    (target_dir / f"{name}.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2, default=asdict), encoding="utf-8"
     )
     logger.info("评测报告已生成：%s", path)

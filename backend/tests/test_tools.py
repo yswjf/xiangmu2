@@ -9,7 +9,12 @@ from app.tools import validators
 from app.tools.cost import calc_cost
 from app.tools.eta import estimate_route, format_hour
 from app.tools.graph import RoadNetwork
-from app.tools.vrp import GreedyTwoOptSolver, two_opt
+from app.tools.vrp import (
+    GreedyTwoOptSolver,
+    repair_lateness,
+    schedule_lateness,
+    two_opt,
+)
 
 #: 用于精确断言的小路网：A-B-C-D
 SMALL_GRAPH = {
@@ -382,3 +387,111 @@ def test_historical_case_texts_have_no_digits():
     for item in HISTORICAL_CASES:
         assert not any(char.isdigit() for char in item["title"]), item["title"]
         assert not any(char.isdigit() for char in item["summary"]), item["summary"]
+
+
+# ---------- 路径求解：先后约束与时间窗 ----------
+
+
+def test_solver_respects_pickup_before_delivery():
+    """求解器必须保证"先取货、后送货"。
+
+    这是本项目曾经存在的真实缺陷：纯按距离插入站点会产出物理上
+    无法执行的路线（车还没装货就要卸货）。
+    """
+    network = RoadNetwork(SMALL_GRAPH)
+    solver = GreedyTwoOptSolver()
+    slots = ["O1:P", "O1:D"]
+    precedence = {"O1:D": "O1:P"}
+    sequence = solver.solve("A", slots, network.distance, precedence)
+    assert sequence.index("O1:P") < sequence.index("O1:D")
+
+
+def test_solver_respects_precedence_on_random_instances():
+    """在真实路网与真实场景上，所有订单都必须先取货后送货。"""
+    from app.services.scenario import SCENARIOS, build_scenario
+    from app.tools.dispatch import assign_orders
+    from app.tools.graph import get_network
+
+    network = get_network()
+    solver = GreedyTwoOptSolver()
+    checked = 0
+    for definition in SCENARIOS:
+        scenario = build_scenario(definition)
+        result = assign_orders(scenario.orders, scenario.vehicles, network)
+        orders = {str(item["id"]): item for item in scenario.orders}
+        for assignment in result["assignments"]:
+            vehicles = [
+                item for item in scenario.vehicles if item["id"] == assignment["vehicle_id"]
+            ]
+            if not vehicles:
+                continue
+            slots: list[str] = []
+            precedence: dict[str, str] = {}
+            for order_id in assignment["order_ids"]:
+                if order_id not in orders:
+                    continue
+                slots.append(f"{order_id}:P")
+                slots.append(f"{order_id}:D")
+                precedence[f"{order_id}:D"] = f"{order_id}:P"
+            if not slots:
+                continue
+            sequence = solver.solve(
+                vehicles[0]["start_node"], slots, network.distance, precedence
+            )
+            for order_id in assignment["order_ids"]:
+                pickup = f"{order_id}:P"
+                delivery = f"{order_id}:D"
+                if pickup not in sequence or delivery not in sequence:
+                    continue
+                checked += 1
+                assert sequence.index(pickup) < sequence.index(delivery), (
+                    f"{scenario.id} {order_id} 先送货后取货"
+                )
+    assert checked > 0, "应当至少检查到一组订单对"
+
+
+def test_schedule_lateness_flags_late_delivery():
+    """到达时刻晚于时间窗上限时，应统计为超时。"""
+    network = RoadNetwork(SMALL_GRAPH)
+    late, count = schedule_lateness(
+        ["B", "C"], "A", network.distance, {"C": 8.2}, 30.0, 10.0, 8.0
+    )
+    assert count == 1
+    assert late > 0
+
+
+def test_repair_lateness_reduces_timeout():
+    """时间窗修复应把超时降到更低。"""
+    network = RoadNetwork(SMALL_GRAPH)
+    # B 站截止 8.5 小时，先去 D 再回 B 必然迟到
+    tw_end = {"B": 8.5, "D": 20.0}
+    before, _ = schedule_lateness(
+        ["D", "B"], "A", network.distance, tw_end, 30.0, 10.0, 8.0
+    )
+    repaired = repair_lateness(
+        ["D", "B"], "A", network.distance, tw_end, 30.0, 10.0, 8.0
+    )
+    after, _ = schedule_lateness(
+        repaired, "A", network.distance, tw_end, 30.0, 10.0, 8.0
+    )
+    assert after <= before
+    assert repaired.index("B") < repaired.index("D")
+
+
+def test_repair_lateness_keeps_precedence():
+    """时间窗修复不得破坏先后约束。"""
+    network = RoadNetwork(SMALL_GRAPH)
+    slots = ["O1:P", "O1:D", "O2:P", "O2:D"]
+    precedence = {"O1:D": "O1:P", "O2:D": "O2:P"}
+    repaired = repair_lateness(
+        slots,
+        "A",
+        network.distance,
+        {"O1:D": 8.1, "O2:D": 20.0},
+        30.0,
+        10.0,
+        8.0,
+        precedence,
+    )
+    for successor, predecessor in precedence.items():
+        assert repaired.index(predecessor) < repaired.index(successor)

@@ -14,6 +14,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parents[2]  # backend/
 REPO_DIR = BASE_DIR.parent
 
+#: 默认的大模型接入地址（阿里云百炼 / 通义千问，OpenAI 兼容模式）
+DEFAULT_LLM_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
 
 class Settings(BaseSettings):
     """应用配置。
@@ -55,16 +58,28 @@ class Settings(BaseSettings):
     sqlite_path: str = str(REPO_DIR / "data" / "logi_dispatch.db")
     database_url: str = ""  # 留空则使用本地 SQLite
 
-    # ---------- 大模型（DeepSeek，OpenAI 兼容协议，标准库 urllib 直连）----------
-    deepseek_api_key: str = ""
-    deepseek_base_url: str = "https://api.deepseek.com"
-    llm_model: str = "deepseek-chat"
+    # ---------- 大模型（OpenAI 兼容协议，标准库 urllib 直连）----------
+    # 统一的 LLM_* 配置项；兼容旧的 DEEPSEEK_* 命名（后者作为回退）。
+    # 已验证可用的接入方：
+    #   阿里云百炼 / 通义千问：
+    #     LLM_API_KEY=sk-...
+    #     LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+    #     LLM_MODEL=qwen-plus
+    #   DeepSeek：
+    #     LLM_BASE_URL=https://api.deepseek.com
+    #     LLM_MODEL=deepseek-chat
+    llm_api_key: str = ""
+    llm_base_url: str = ""
+    llm_model: str = "qwen-plus"
     llm_temperature: float = 0.2
     llm_max_tokens: int = 2048
     llm_timeout: float = 60.0
     llm_max_retries: int = 2
-    # 无 Key 时的演示降级开关
+    # 无 Key 时的演示降级开关；置 false 可强制走确定性模板（用于对照实验）
     llm_mock_enabled: bool = True
+    # 旧命名，保留兼容（LLM_* 为空时回退到这两个）
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = ""
 
     # ---------- 业务阈值 ----------
     # 车辆出班时刻（小时），所有路线以此为起点推算 ETA
@@ -95,6 +110,28 @@ class Settings(BaseSettings):
     # ---------- 评测 ----------
     eval_seed: int = 42
     eval_scenarios_file: str = "scenarios.json"
+
+    @property
+    def resolved_llm_api_key(self) -> str:
+        """返回实际生效的大模型 API Key。
+
+        优先使用统一的 ``LLM_API_KEY``，为空时回退到旧命名 ``DEEPSEEK_API_KEY``。
+
+        :return: API Key 字符串，未配置时为空串
+        """
+        return self.llm_api_key.strip() or self.deepseek_api_key.strip()
+
+    @property
+    def resolved_llm_base_url(self) -> str:
+        """返回实际生效的大模型 Base URL（OpenAI 兼容协议根地址）。
+
+        优先使用 ``LLM_BASE_URL``，为空时回退到 ``DEEPSEEK_BASE_URL``，
+        两者都为空时使用阿里云百炼的默认地址。
+
+        :return: Base URL（不含结尾斜杠）
+        """
+        raw = self.llm_base_url.strip() or self.deepseek_base_url.strip()
+        return raw.rstrip("/") or DEFAULT_LLM_BASE_URL
 
     @property
     def sqlalchemy_url(self) -> str:

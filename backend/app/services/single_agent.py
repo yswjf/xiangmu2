@@ -13,7 +13,7 @@ from app.core.prompts import SINGLE_AGENT as SYSTEM_PROMPT
 from app.harness.context import HarnessContext
 from app.harness.supervisor import RunOutcome
 from app.services.scenario import ScenarioData
-from app.tools import parser, validators
+from app.tools import handling, parser, rules, validators
 
 logger = get_logger(__name__)
 
@@ -70,6 +70,60 @@ def _naive_report(orders: list[dict], vehicles: list[dict]) -> str:
     )
 
 
+def _detect_anomalies(
+    scenario: ScenarioData,
+    grouped: dict[str, list[str]],
+    orders: list[dict],
+    vehicles: list[dict],
+) -> list[dict]:
+    """单 Agent 基线的异常检测。
+
+    基线只做一次性直出，没有路径规划也没有 ETA 推算，
+    因此只能识别「装载类」异常与场景显式注入的异常；
+    依赖到达时刻才能判定的延误类异常它发现不了——这正是基线的固有限制。
+
+    :param scenario: 场景数据
+    :param grouped: 车辆到订单 ID 列表的映射
+    :param orders: 订单列表
+    :param vehicles: 车辆列表
+    :return: 异常事件列表
+    """
+    weights = {str(item["id"]): float(item.get("weight_kg", 0.0) or 0.0) for item in orders}
+    vehicle_map = {str(item["id"]): item for item in vehicles}
+    events: list[dict] = []
+
+    for vehicle_id, order_ids in grouped.items():
+        vehicle = vehicle_map.get(vehicle_id)
+        if not vehicle:
+            continue
+        load = sum(weights.get(order_id, 0.0) for order_id in order_ids)
+        found = rules.check_rules(
+            {
+                "id": vehicle_id,
+                "capacity_kg": float(vehicle.get("capacity_kg", 0.0) or 0.0),
+                "load_kg": load,
+            },
+            {"order_ids": order_ids},
+            {"max_late_min": 0.0, "late_stops": []},
+            None,
+        )
+        for event in found:
+            event = dict(event)
+            event["id"] = f"{event.get('type')}:{event.get('target_id')}"
+            events.append(event)
+
+    # 场景显式注入的异常（如车辆故障、临时插单）——基线同样能"看到"，
+    # 但不会为此重新规划，只是直接执行处置动作。
+    injected = scenario.anomaly or {}
+    if injected.get("type"):
+        event = dict(injected)
+        event.setdefault("target_id", injected.get("target", ""))
+        event["id"] = f"{event.get('type')}:{event.get('target_id')}"
+        events.append(event)
+
+    return events
+
+
 def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
     """执行单 Agent 直出链路。
 
@@ -110,6 +164,30 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
     unknown_vehicles = [vid for vid in grouped if vid not in capacity_map]
     violations.extend(f"引用了不存在的车辆 {vid}" for vid in unknown_vehicles)
 
+    # 异常检测与处置：单 Agent 基线也会用同一套规则引擎发现异常并给出处置动作，
+    # 区别只在于它一次性直出、未经人工审批即标记为 executed。
+    anomalies = _detect_anomalies(scenario, grouped, orders, vehicles)
+    assignments_list = [
+        {"vehicle_id": vehicle_id, "order_ids": order_ids}
+        for vehicle_id, order_ids in grouped.items()
+    ]
+    vehicle_map = {str(item["id"]): item for item in vehicles}
+    order_map = {str(item["id"]): item for item in orders}
+    actions: list[dict] = []
+    for anomaly in anomalies:
+        decision = handling.decide_action(
+            anomaly, assignments_list, vehicle_map, order_map, ctx.call_tool
+        )
+        actions.append(
+            {
+                "action_type": str(decision.get("action_type", "notify")),
+                "status": "executed",
+                "rationale": str(decision.get("rationale", "")),
+                "params": decision.get("params") or {},
+                "anomaly_id": str(anomaly.get("id", "")),
+            }
+        )
+
     report_text = str(plan.get("report") or "")
     if not report_text:
         report_text = ctx.llm_text(
@@ -149,14 +227,8 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
             "violation_count": len(violations),
         },
         "routes": [],
-        "anomalies": [],
-        "actions": [
-            {
-                "action_type": "reassign",
-                "status": "executed",
-                "rationale": "单 Agent 直出：方案一次性生成并直接执行，未经人工确认",
-            }
-        ],
+        "anomalies": anomalies,
+        "actions": actions,
         "customer_messages": [],
     }
     outcome = RunOutcome(

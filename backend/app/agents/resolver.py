@@ -83,8 +83,17 @@ class ResolverAgent(Agent):
         }
 
     def _reference(self, anomaly: dict) -> dict:
-        """检索同类历史案例，供处置决策参考。"""
-        query = f"{anomaly.get('type')} {anomaly.get('target_id')}"
+        """检索同类历史案例，供处置决策参考。
+
+        检索用的是**中文**查询词：案例库里的标题与摘要都是中文，
+        若用英文枚举值（如 ``vehicle_breakdown``）去查，字符 n-gram
+        与中文语料几乎不重合，相似度会趋近 0、排序失去意义。
+        这里用异常类型的中文标签 + 目标对象拼成查询。
+        """
+        anomaly_type = str(anomaly.get("type", ""))
+        label = ANOMALY_LABELS.get(anomaly_type, anomaly_type)
+        target = str(anomaly.get("target_id", ""))
+        query = f"{label} {target}".strip()
         result = self.ctx.call_tool(
             "case.search",
             {"query": query, "anomaly_type": str(anomaly.get("type", "")), "limit": 2},

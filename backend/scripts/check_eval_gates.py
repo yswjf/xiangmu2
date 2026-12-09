@@ -40,7 +40,11 @@ GATES: tuple[tuple[str, str, str, float], ...] = (
     ("重规划成功率", "replan_rate", "min", TARGETS["重规划成功率"]),
     ("平均耗时（ms）", "avg_duration_ms", "max", TARGETS["平均耗时（ms）"]),
     ("人工审批拦截率", "approval_rate", "min", TARGETS["人工审批拦截率"]),
+    ("路线合法率（先取货后送货）", "route_validity", "min", TARGETS["路线合法率"]),
 )
+
+#: 真实模型模式下的单场景耗时上限（毫秒）；演示模式的严格目标见 TARGETS
+REAL_LLM_DURATION_LIMIT_MS = 180_000.0
 
 
 def main() -> int:
@@ -69,8 +73,20 @@ def main() -> int:
 
     print("\n=== 评测门禁（Harness 链路）===")
     failures: list[str] = []
+    is_mock = bool(result.get("llm_mock"))
     for label, attr, direction, target in GATES:
         value = getattr(metrics, attr)
+        # 耗时目标衡量的是"确定性编排链路"的延迟，只在演示模式下有意义；
+        # 接了真实模型后端到端延迟由模型决定，改用宽松上限并标注。
+        if attr == "avg_duration_ms" and not is_mock:
+            limit = REAL_LLM_DURATION_LIMIT_MS
+            print(
+                f"{'PASS' if value <= limit else 'FAIL'}  {label:<16} {value:<10} "
+                f"(要求 <= {limit}，真实模型模式下的宽松上限)"
+            )
+            if value > limit:
+                failures.append(f"{label} {value} 超过 {limit}")
+            continue
         ok = value >= target if direction == "min" else value <= target
         mark = "PASS" if ok else "FAIL"
         symbol = ">=" if direction == "min" else "<="
