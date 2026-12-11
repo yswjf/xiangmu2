@@ -8,7 +8,7 @@ from __future__ import annotations
 from app.agents.base import Agent, AgentResult
 from app.core.config import settings
 from app.core.prompts import ETA_ESTIMATOR as SYSTEM_PROMPT
-from app.tools.eta import merge_arrivals
+from app.tools.eta import build_stops, merge_arrivals
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -38,35 +38,21 @@ class EtaEstimatorAgent(Agent):
                 anomalies_by_courier[target] = anomalies_by_courier.get(target, 0) + 1
 
         estimates: list[dict] = []
-        total_distance = 0.0
-        total_duration = 0.0
-        total_cost = 0.0
-        distance_cost = 0.0
-        labor_cost = 0.0
+        total_distance = total_duration = total_cost = 0.0
+        distance_cost = labor_cost = 0.0
         late_count = 0
         for route in routes:
             courier_id = str(route.get("courier_id", ""))
             courier = couriers.get(courier_id, {})
             speed = float(courier.get("speed_kmh", 30.0) or 30.0)
-            stops = [
-                {
-                    "node": str(stop.get("node", "")),
-                    "order_id": str(stop.get("order_id", "")),
-                    "kind": str(stop.get("kind", "delivery")),
-                    "tw_end": float(stop.get("tw_end", 0.0) or 0.0),
-                    "service_min": settings.service_time_min,
-                }
-                for stop in route.get("stops", [])
-            ]
-            start_hour = settings.shift_start_hour
             eta_result = self.ctx.call_tool(
                 "eta.estimate",
                 {
                     "courier_id": courier_id,
                     "speed_kmh": speed,
                     "start_node": str(route.get("start_node", "")),
-                    "stops": stops,
-                    "start_hour": start_hour,
+                    "stops": build_stops(route),
+                    "start_hour": settings.shift_start_hour,
                 },
             )
             if not eta_result.ok:
@@ -74,15 +60,17 @@ class EtaEstimatorAgent(Agent):
                 continue
             estimate = eta_result.value
             load = sum(
-                float(orders.get(str(order_id), {}).get("weight_kg", 0.0) or 0.0)
-                for order_id in route.get("order_ids", [])
+                float(orders.get(str(oid), {}).get("weight_kg", 0.0) or 0.0)
+                for oid in route.get("order_ids", [])
             )
             anomaly_count = anomalies_by_courier.get(courier_id, 0)
+            distance = float(estimate.get("total_distance_km", 0.0))
+            duration = float(estimate.get("total_duration_h", 0.0))
             cost_result = self.ctx.call_tool(
                 "cost.calc",
                 {
-                    "distance_km": float(estimate.get("total_distance_km", 0.0)),
-                    "duration_h": float(estimate.get("total_duration_h", 0.0)),
+                    "distance_km": distance,
+                    "duration_h": duration,
                     "load_kg": load,
                     "anomaly_count": anomaly_count,
                 },
@@ -91,8 +79,8 @@ class EtaEstimatorAgent(Agent):
             estimates.append(
                 {
                     "courier_id": courier_id,
-                    "total_distance_km": float(estimate.get("total_distance_km", 0.0)),
-                    "total_duration_h": float(estimate.get("total_duration_h", 0.0)),
+                    "total_distance_km": distance,
+                    "total_duration_h": duration,
                     "finish_hour": float(estimate.get("finish_hour", 0.0)),
                     "finish_text": str(estimate.get("finish_text", "")),
                     "late_count": int(estimate.get("late_count", 0)),
@@ -102,8 +90,8 @@ class EtaEstimatorAgent(Agent):
                     "stops": estimate.get("stops", []),
                 }
             )
-            total_distance += float(estimate.get("total_distance_km", 0.0))
-            total_duration += float(estimate.get("total_duration_h", 0.0))
+            total_distance += distance
+            total_duration += duration
             total_cost += float(cost.get("total", 0.0) or 0.0)
             distance_cost += float(cost.get("distance_cost", 0.0) or 0.0)
             labor_cost += float(cost.get("labor_cost", 0.0) or 0.0)
@@ -126,10 +114,10 @@ class EtaEstimatorAgent(Agent):
             }
         )
 
-        cost_narration = self._explain_cost(total_distance, total_duration, total_cost, late_count)
+        narration = self._explain_cost(total_distance, total_duration, total_cost, late_count)
         summary = (
             f"总里程 {round(total_distance, 1)} 公里，总工时 {round(total_duration, 2)} 小时，"
-            f"成本 {round(total_cost, 2)} 元，迟单 {late_count} 条。{cost_narration}"
+            f"成本 {round(total_cost, 2)} 元，迟单 {late_count} 条。{narration}"
         )
         return AgentResult(
             agent=self.name,
@@ -137,8 +125,7 @@ class EtaEstimatorAgent(Agent):
             payload={
                 "estimates": estimates,
                 "routes": merge_arrivals(routes, estimates),
-                "summary": summary,
-            },
+                "summary": summary},
             writes={"estimates": estimates},
             summary=summary,
             prompt_tokens=self.ctx.prompt_tokens,
@@ -146,38 +133,18 @@ class EtaEstimatorAgent(Agent):
             llm_mock=self.ctx.llm_mock,
         )
 
-
     # ---------- 内部 ----------
 
     def _explain_cost(
         self, total_distance: float, total_duration: float, total_cost: float, late_count: int
     ) -> str:
-        """调用大模型解释成本构成（演示模式退回模板）。
-
-        模板里的每个数字都来自确定性工具输出，这样"数值接地"守卫才拦得住
-        模型自己编出来的数字。
-
-        :param total_distance: 总里程（km）
-        :param total_duration: 总工时（小时）
-        :param total_cost: 总成本（元）
-        :param late_count: 超时单量
-        :return: 成本构成说明
-        """
+        """调用大模型解释成本构成（演示模式退回模板）。"""
         template = (
             f"履约成本由里程成本与人力成本构成：总里程 {round(total_distance, 1)} 公里，"
             f"总工时 {round(total_duration, 2)} 小时，合计 {round(total_cost, 2)} 元，"
             f"其中超时订单 {late_count} 条。"
         )
-        if self.ctx.llm_mock:
-            return template
-        text = self.ctx.llm_text(
-            [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": template},
-            ],
-            mock_content=template,
-        )
-        return text or template
+        return self.explain(SYSTEM_PROMPT, template)
 
 
 __all__ = ["EtaEstimatorAgent"]

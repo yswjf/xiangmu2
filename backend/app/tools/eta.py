@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.harness.tool_registry import tool
 from app.schemas.tools import EtaEstimateParams
@@ -134,4 +135,23 @@ def merge_arrivals(routes: list[dict], estimates: list[dict]) -> list[dict]:
     return merged
 
 
-__all__ = ["estimate_route", "estimate", "format_hour", "merge_arrivals"]
+def build_stops(route: dict) -> list[dict]:
+    """把路线里的站点转换成 ETA 工具的入参。
+
+    :param route: 路线字典
+    :return: 站点参数列表
+    """
+    return [
+        {
+            "node": str(stop.get("node", "")),
+            "order_id": str(stop.get("order_id", "")),
+            "kind": str(stop.get("kind", "delivery")),
+            "tw_end": float(stop.get("tw_end", 0.0) or 0.0),
+            "service_min": settings.service_time_min,
+        }
+        for stop in route.get("stops", [])
+    ]
+
+
+__all__ = [
+    "build_stops","estimate_route", "estimate", "format_hour", "merge_arrivals"]

@@ -64,5 +64,27 @@ class Agent(ABC):
         cleaned = " ".join((text or "").split())
         return cleaned[:limit]
 
+    def explain(self, system_prompt: str, template: str) -> str:
+        """让大模型解释一段**已经由工具算好**的文字（演示模式退回模板）。
+
+        这是"代码算事实、模型做解释"在 Agent 侧的统一入口：
+        模板里的每个数字都来自确定性工具输出，"数值接地"守卫才拦得住模型编的数字；
+        模型只负责把同一组数字组织成通顺的话。
+
+        :param system_prompt: 系统提示词
+        :param template: 基于工具输出的模板文本（同时作为用户消息与降级占位）
+        :return: 解释文本
+        """
+        if self.ctx.llm_mock:
+            return template
+        text = self.ctx.llm_text(
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": template},
+            ],
+            mock_content=template,
+        )
+        return text or template
+
 
 __all__ = ["Agent", "AgentResult"]

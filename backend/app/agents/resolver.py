@@ -122,16 +122,9 @@ class ResolverAgent(Agent):
 
     def _explain(self, rationale: str, params: dict) -> str:
         """调用大模型润色处置理由（演示模式使用模板）。"""
-        if self.ctx.llm_mock:
-            return rationale
-        text = self.ctx.llm_text(
-            [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"处置参数 {params}，请润色以下理由：{rationale}"},
-            ],
-            mock_content=rationale,
+        return self.explain(
+            SYSTEM_PROMPT, f"处置参数 {params}，请润色以下理由：{rationale}"
         )
-        return text or rationale
 
     def _customer_message(self, anomaly: dict, params: dict) -> str:
         """生成买家通知话术。"""
@@ -144,16 +137,9 @@ class ResolverAgent(Agent):
             f"{customer}您好，您的订单 {order_id} 因{ANOMALY_LABELS.get(str(anomaly.get('type', '')), '运力安排调整')}"
             f"需要调整，已安排配送员 {target} 接续处理，我们会持续跟进并第一时间同步进展。"
         )
-        if self.ctx.llm_mock:
-            return template
-        text = self.ctx.llm_text(
-            [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"异常类型 {anomaly.get('type')}，买家 {customer}，请写一条通知话术。"},
-            ],
-            mock_content=template,
+        return self.explain(
+            SYSTEM_PROMPT, f"异常类型 {anomaly.get('type')}，买家 {customer}，请写一条通知话术。"
         )
-        return text or template
 
 
 __all__ = ["ResolverAgent"]

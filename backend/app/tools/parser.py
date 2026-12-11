@@ -168,6 +168,79 @@ def parse_order_text(raw_text: str, nodes: dict[str, dict], order_id: str = "") 
     }
 
 
+#: 允许大模型覆盖的语义字段（数值字段一律以规则解析器为准）
+SEMANTIC_FIELDS: tuple[str, ...] = ("customer", "priority")
+
+
+def resolve_node(value: str, nodes: dict[str, dict]) -> str:
+    """把节点名或节点 ID 归一化成节点 ID。
+
+    大模型看到的是"id + 名称"的节点表，最自然的输出是把**名称**抄回来，
+    直接用 ID 判断会全部落空——这正是历史上"大模型抽取结果一条都没被采纳"的根因。
+
+    :param value: 模型给出的节点名或节点 ID
+    :param nodes: 节点表
+    :return: 命中的节点 ID，未命中返回空串
+    """
+    text = (value or "").strip()
+    if not text:
+        return ""
+    if text in nodes:
+        return text
+    for node_id, node in nodes.items():
+        if str(node.get("name", "")) == text:
+            return node_id
+    # 退一步做包含匹配（模型可能多带了后缀或空格）
+    for node_id, node in nodes.items():
+        name = str(node.get("name", ""))
+        if name and (name in text or text in name):
+            return node_id
+    return ""
+
+
+def merge_candidate(
+    merged: dict, candidate: dict, nodes: dict[str, dict]
+) -> tuple[int, int]:
+    """把大模型的抽取结果合并进规则解析结果。
+
+    合并规则：
+
+    - 节点归属以规则解析器为准（位置判定是确定性的）；只有规则解析器**没找到**
+      收货点时，才接受大模型给出的节点（名称会先归一化回节点 ID）。
+    - 语义字段（买家称谓、加急标记）只要大模型给出的值合法就采纳。
+    - 数值字段（重量、时效窗）一律不采纳——它们是评测可复现性的锚点。
+
+    :param merged: 规则解析结果（原地修改）
+    :param candidate: 大模型给出的候选
+    :param nodes: 节点表
+    :return: ``(采纳字段数, 可采纳字段总数)``
+    """
+    adopted = 0
+    eligible = 0
+
+    for field_name in SEMANTIC_FIELDS:
+        value = candidate.get(field_name)
+        if not value:
+            continue
+        eligible += 1
+        if field_name == "priority" and str(value) not in {"normal", "urgent"}:
+            continue
+        if not str(value).strip():
+            continue
+        merged[field_name] = str(value)
+        adopted += 1
+
+    delivery = str(candidate.get("delivery_node", "")).strip()
+    if not merged.get("delivery_node") and delivery:
+        eligible += 1
+        resolved = resolve_node(delivery, nodes)
+        if resolved:
+            merged["delivery_node"] = resolved
+            adopted += 1
+
+    return adopted, eligible
+
+
 def parse_orders(raw_orders: list[dict], nodes: dict[str, dict]) -> list[dict]:
     """批量解析口语订单。
 
@@ -182,6 +255,9 @@ def parse_orders(raw_orders: list[dict], nodes: dict[str, dict]) -> list[dict]:
 
 
 __all__ = [
+    "SEMANTIC_FIELDS",
+    "resolve_node",
+    "merge_candidate",
     "cn_to_int",
     "period_hour",
     "extract_weight",
