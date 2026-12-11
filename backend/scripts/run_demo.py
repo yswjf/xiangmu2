@@ -92,7 +92,7 @@ def main() -> None:
         overview = report.get("overview", {})
         print("\n=== 复盘报告 ===")
         print(report.get("summary", ""))
-        print(f"订单 {overview.get('order_count')} 条 / 配送员 {overview.get('courier_count')} 台 / "
+        print(f"订单 {overview.get('order_count')} 条 / 配送员 {overview.get('courier_count')} 位 / "
               f"里程 {overview.get('total_distance_km')} 公里 / 成本 {overview.get('total_cost')} 元 / "
               f"异常 {overview.get('anomaly_count')} 条")
 
