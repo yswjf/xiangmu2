@@ -11,7 +11,7 @@ const ROOT = process.cwd();
 const OUT = join(ROOT, "docs", "screenshots");
 mkdirSync(OUT, { recursive: true });
 
-const profile = mkdtempSync(join(tmpdir(), "edge-prof-logi-"));
+const profile = mkdtempSync(join(tmpdir(), "edge-prof-ecom-"));
 const edge = spawn(EDGE, [
   "--headless=new",
   `--remote-debugging-port=${PORT}`,

@@ -24,15 +24,19 @@ IDENTIFIER_RE = re.compile(r"\b(?:N\d{2,3}|C\d{2,3}|SO-\d{3,6})\b")
 
 #: 地点后缀（用于拦截编造的节点名）。长后缀在前：Python 正则是"左最先匹配"，
 #: 同一位置按分支书写顺序命中而不是按最长命中，顺序写反会把"仓配中心"截成"城东仓"。
+#:
+#: 注意这里**不放单独的"仓"**：带了它，"由于仓库出库"会被截成"由于仓"并当成
+#: 编造的地名（真实模型写的复盘里这种句子很常见）。所有发货仓节点统一以
+#: "仓配中心"或"前置仓"结尾，既能被识别，又不会制造这种误报。
 PLACE_SUFFIXES: tuple[str, ...] = (
     "仓配中心", "前置仓", "配送中心", "自提点", "驿站", "门店",
-    "花园", "家园", "公寓", "新村", "小区", "苑", "仓",
+    "花园", "家园", "公寓", "新村", "小区", "苑",
 )
 
 #: 疑似地点名（用于拦截编造的节点名）
 PLACE_RE = re.compile(r"[一-龥]{2,8}(?:" + "|".join(PLACE_SUFFIXES) + ")")
 
-#: 通用词，不参与地点名校验
+#: 通用场所词，不参与地点名校验
 GENERIC_PLACES: frozenset[str] = frozenset(
     {"仓库", "仓配中心", "前置仓", "配送中心", "自提点", "驿站", "门店", "快递驿站"}
 )
@@ -170,6 +174,15 @@ def grounding_check(
 def check_identifiers(text: str, known_ids: list[str]) -> dict:
     """校验文本中出现的标识符与地点名是否真实存在。
 
+    地点名的判定分三层放行，避免把自然语言里的普通说法当成"编造的地名"：
+
+    1. 命中通用场所词（"仓配中心""前置仓"…）本身 —— 放过；
+    2. 与某个已知节点名互相包含 —— 放过（模型可能多带了修饰词）；
+    3. **包含**通用场所词（"由于仓配中心已发出"）—— 也放过。
+
+    第 3 条是真实模型跑出来的：复盘文案里"由于仓配中心…"这种句子非常常见，
+    没有它守卫会把整篇报告判成"编造地名"并打回重做。
+
     :param text: 待校验文本
     :param known_ids: 已知标识符集合
     :return: 校验结果
@@ -183,6 +196,8 @@ def check_identifiers(text: str, known_ids: list[str]) -> dict:
         if match in GENERIC_PLACES or match in known:
             continue
         if any(match in name or name in match for name in known):
+            continue
+        if any(word in match for word in GENERIC_PLACES):
             continue
         unknown_places.append(match)
     return {

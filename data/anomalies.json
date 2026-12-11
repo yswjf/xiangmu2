@@ -18,7 +18,7 @@
       "type": "courier_breakdown",
       "name": "配送员运力中断",
       "severity": "high",
-      "description": "配送员途中车辆故障或临时缺勤，剩余订单需要重新分配。",
+      "description": "配送员途中配送员故障或临时缺勤，剩余订单需要重新分配。",
       "thresholds": {
         "affected_orders_min": 1
       },

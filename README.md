@@ -34,7 +34,7 @@
 | 简历与面试材料 | `docs/简历与面试材料.md` | 5 种简历写法、3 档自我介绍话术、讲解稿、23 条追问预案、演示动线 |
 | 项目技术报告 | `docs/项目技术报告.md` | 业务痛点、架构、Harness 内核逐层剖析、取舍清单、评测口径与局限 |
 | 模块与接口契约 | `docs/contracts.md` | 黑板 / 工具 / 守卫 / 状态机的对外契约与不变量、HTTP API 全表 |
-| 评测报告 | `reports/eval_mock.md`（演示模式，可逐位复现）<br>`reports/eval_with_llm.md`（真实模型 qwen-plus） | 10 场景 × 2 链路的 9 项指标对照，两份并列随仓提交 |
+| 评测报告 | `reports/eval_mock.md`（演示模式，可逐位复现） | 10 场景 × 2 链路的 9 项指标对照；真实模型那份用 `make eval` 在本机现场重跑 |
 | 界面截图 | `docs/screenshots/` | 轨迹时间线、SVG 路线图、人工审批三个关键界面（headless Edge 实测产出） |
 | 自检脚本 | `scripts/smoke_test.sh`、`scripts/ui_check.mjs` | 接口冒烟 13 项 + 前端真实交互自检（CDP 驱动 Edge） |
 | 一键命令 | `Makefile`、`docker-compose.yml` | 数据/评测/部署/冒烟全部命令化 |
@@ -153,7 +153,7 @@ ecom-fulfillment-mas/
 │                               anomalies.json  scenarios.json  historical_cases.json
 ├── web/                        index.html  app.js  config.js  Dockerfile  nginx.conf
 ├── scripts/                    smoke_test.sh（接口冒烟）  ui_check.mjs（headless Edge 自检）
-└── reports/                    eval_mock.md / eval_with_llm.md（两份评测快照）
+└── reports/                    eval_mock.md（演示模式评测快照；真实模型那份现场重跑）
 ```
 
 ---
@@ -371,29 +371,31 @@ class Solver(Protocol):
 > - **LLM 抽取采纳率**（补充指标，不进 CI 门禁）：订单中采纳了大模型抽取结果的比例。演示模式必然为 0.00；接了真实模型后应当大于 0——这一行用来验证"LLM 负责解析"是不是真的兑现了。
 > - **平均 Agent 步数**：基线只有 1 步（一次调用出方案），但换不来接地性、审批拦截与重规划——这正是"步数少 ≠ 做得好"。
 > - 全部 9 项指标中，Harness 链路 9/9 达标。
-> - 上表为**演示模式**（`LLM_MOCK_ENABLED=true`，确定性模板，指标可逐位复现）的结果；配了 Key 后另有一份真实模型报告 `reports/eval_with_llm.md`。耗时随机器负载小幅波动（本地约 0.19s，容器内约 0.8s），均远低于 1s 目标。
+> - 上表为**演示模式**（`LLM_MOCK_ENABLED=true`，确定性模板，指标可逐位复现）的结果，即随仓提交的 `reports/eval_mock.md`。耗时随机器负载小幅波动（本地约 0.17s，容器内约 0.8s），均远低于 1s 目标。
 
-### 两份评测报告并列（演示模式 vs 真实模型）
+### 演示模式 vs 真实模型（两份报告）
 
 同一套 10 个场景、同一份代码，只切换 `LLM_MOCK_ENABLED`：
 
-| 指标 | 演示模式 Harness | 真实模型 Harness | 演示模式基线 | 真实模型基线 |
-| --- | --- | --- | --- | --- |
-| 任务成功率 | 1.00 | **1.00** | 0.70 | 0.30 |
-| 数值接地性 | 1.00 | **1.00** | 0.67 | **0.22** |
-| 异常处置合规率 | 1.00 | **1.00** | 0.90 | 0.38 |
-| 人工审批拦截率 | 1.00 | **1.00** | 0.00 | 0.00 |
-| 重规划成功率 | 1.00 | **1.00** | 0.00 | 0.00 |
-| 路线合法率 | 1.00 | **1.00** | n/a | n/a |
-| 平均 Agent 步数 | 9.20 | 9.30 | 1.00 | 1.00 |
-| 平均耗时（单场景） | 186 ms | 58.2 s | 6.7 ms | 18.0 s |
+```bash
+# 演示模式：确定性模板，指标可逐位复现
+python backend/scripts/run_eval.py --chains harness baseline --name eval_mock
 
-> 这张对比本身就是一个结论：**接了真实模型后，基线的数值接地性从 0.67 掉到 0.22**——
+# 真实模型：同一份代码，只把 LLM_MOCK_ENABLED 关掉
+LLM_MOCK_ENABLED=false python backend/scripts/run_eval.py --chains harness baseline --name eval_with_llm
+```
+
+上表是**演示模式**的实测结果（随仓提交的 `reports/eval_mock.md` 即此快照）。
+真实模型那份**不随仓提交**，需要在本机 API 账号可用时现场重跑——它带随机性，
+留在仓库里反而容易和当前代码对不上。
+
+> 这组对比本身就是一个结论：**接了真实模型后，基线的数值接地性会从 0.67 掉到 0.2 量级**——
 > 模板只会复述工具算出的数字，而真实模型会自己编数字，正是"数值接地"守卫要拦的东西。
-> Harness 链路在两种模式下的 9 项指标全部保持 1.00，因为它不让模型参与任何计算。
+> Harness 链路在两种模式下的 9 项指标都能保持 1.00，因为它不让模型参与任何计算。
 >
-> 真实模型报告：`reports/eval_with_llm.md`（通义千问 qwen-plus，10 场景共 83 步真实调用、
-> 9.8 万 prompt token / 5.5 万 completion token，轨迹存在 `trace_steps` 表里可查）。
+> 另有一项**补充指标**「LLM 抽取采纳率」：演示模式必然是 `0.00`（没有模型可采纳），
+> 接了真实模型后必须大于 0——这一行是专门用来盯"LLM 负责解析"有没有真的兑现的。
+> 它不进 CI 的 9 项门禁，只出现在报告里。
 
 ### 其它可量化结论
 

@@ -521,3 +521,31 @@ def test_generic_places_are_not_flagged():
     """通用场所词不该被地点名守卫当成"编造的地名"。"""
     result = validators.check_identifiers("仓配中心已发货，前置仓在出库", ["N01"])
     assert result["unknown_places"] == [], result
+
+
+def test_place_guard_does_not_flag_generic_phrases():
+    """地点名守卫不能把自然语言里的普通说法当成"编造的地名"。
+
+    真实模型跑出来的复盘文案里，"由于仓配中心已发出"这种句子非常常见；
+    早期版本会因为正则截出"由于仓"而把整篇报告判成违规并打回重做。
+    """
+    known = ["N01", "N14", "城东仓配中心", "阳光花园小区"]
+    for text in (
+        "由于仓配中心已发出，包裹在途中。",
+        "前置仓已出库，配送员正在派送。",
+        "仓库备货正常。",
+        "由于仓库出库延迟，订单顺延。",
+    ):
+        result = validators.check_identifiers(text, known)
+        assert result["unknown_places"] == [], (text, result["unknown_places"])
+
+
+def test_place_guard_still_catches_fabricated_neighborhood():
+    """通用场所词放行，但不能把编造的小区名也一起放过。
+
+    地点正则会把后缀前面的一串汉字一并吃掉（"送到了绿洲家园"），
+    这没关系——要命的是它必须被拦下来，而不是被当成已知节点放过。
+    """
+    result = validators.check_identifiers("送到了绿洲家园南门", ["N01", "金桂华苑"])
+    assert result["unknown_places"], "编造的小区名没有被拦下"
+    assert "绿洲家园" in result["unknown_places"][0]
