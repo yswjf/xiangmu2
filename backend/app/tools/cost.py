@@ -14,7 +14,7 @@ def calc_cost(distance_km: float, duration_h: float, load_kg: float, anomaly_cou
 
     :param distance_km: 行驶里程（km）
     :param duration_h: 行驶工时（小时）
-    :param load_kg: 装载重量（kg）
+    :param load_kg: 揽收重量（kg）
     :param anomaly_count: 异常次数
     :return: 成本分项
     """

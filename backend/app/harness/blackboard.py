@@ -226,7 +226,7 @@ class Blackboard:
         return collected
 
     def identifiers(self) -> list[str]:
-        """收集黑板中出现过的标识符（节点 / 车辆 / 订单 ID）。
+        """收集黑板中出现过的标识符（节点 / 配送员 / 订单 ID）。
 
         :return: 标识符列表
         """

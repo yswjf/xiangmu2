@@ -1,4 +1,4 @@
-"""场景装载：合成数据生成、CSV / JSON 读取与场景装配。
+"""场景揽收：合成数据生成、CSV / JSON 读取与场景装配。
 
 数据生成逻辑集中在这里，命令行脚本与评测脚本共用同一份实现，保证可复现。
 """
@@ -118,10 +118,10 @@ def hour_phrase(hour: float) -> str:
 
 
 def generate_network(rng: random.Random) -> dict:
-    """生成连通的无向带权路网。
+    """生成连通的无向带权配送网络。
 
     :param rng: 随机数发生器
-    :return: 路网字典
+    :return: 配送网络字典
     """
     count = len(NODE_NAMES)
     nodes: list[dict] = []
@@ -256,10 +256,10 @@ def data_path(name: str) -> Path:
 
 
 def load_network_dict(path: str | Path | None = None) -> dict:
-    """读取路网字典。
+    """读取配送网络字典。
 
     :param path: 路网文件路径
-    :return: 路网字典
+    :return: 配送网络字典
     """
     target = Path(path) if path else data_path("road_network.json")
     return json.loads(target.read_text(encoding="utf-8"))
@@ -355,7 +355,7 @@ def build_scenario(scenario: dict, network: RoadNetwork | None = None) -> Scenar
     """按场景定义生成数据（固定种子，可复现）。
 
     :param scenario: 场景定义
-    :param network: 可选的路网对象，缺省读取路网文件
+    :param network: 可选的配送网络对象，缺省读取路网文件
     :return: 场景数据
     """
     config = scenario.get("config") or {}
@@ -379,9 +379,9 @@ def build_scenario(scenario: dict, network: RoadNetwork | None = None) -> Scenar
 
 
 def load_default_scenario(network: RoadNetwork | None = None) -> ScenarioData:
-    """装载默认演示场景（读取 data/ 下的 CSV）。
+    """揽收默认演示场景（读取 data/ 下的 CSV）。
 
-    :param network: 可选的路网对象
+    :param network: 可选的配送网络对象
     :return: 场景数据
     """
     net = network or RoadNetwork(load_network_dict())
@@ -479,8 +479,8 @@ HISTORICAL_CASES: tuple[dict, ...] = (
         "id": "HC-004",
         "title": "配送员半路抛锚导致订单滞留",
         "anomaly_type": "courier_breakdown",
-        "summary": "配送途中车辆抛锚，未完成订单滞留车上；处置做法是就近调度同线路配送员接管，并把交接情况同步给买家。",
-        "content": "配送途中车辆抛锚，未完成订单全部滞留。调度侧按未完成订单的发货仓与收货点重新聚类，优先选择同方向且有余量的配送员接管，完成后向买家说明新的承运人员与到达时间。",
+        "summary": "配送途中配送员抛锚，未完成订单滞留车上；处置做法是就近调度同线路配送员接管，并把交接情况同步给买家。",
+        "content": "配送途中配送员抛锚，未完成订单全部滞留。调度侧按未完成订单的发货仓与收货点重新聚类，优先选择同方向且有余量的配送员接管，完成后向买家说明新的承运人员与到达时间。",
         "action": "reassign",
         "occurred_at": "2026-04-02",
     },
@@ -488,8 +488,8 @@ HISTORICAL_CASES: tuple[dict, ...] = (
         "id": "HC-005",
         "title": "配送电动车故障无法继续派送",
         "anomaly_type": "courier_breakdown",
-        "summary": "配送电动车故障停在路边；处置做法是先保障已装载订单的交付，再安排就近配送员接驳剩余订单。",
-        "content": "配送电动车故障无法继续派送。调度侧先把已装载的订单转给就近的配送员，保证先完成交付；未装载的订单顺延到下一班次，并同步客服准备统一话术。",
+        "summary": "配送电动车故障停在路边；处置做法是先保障已揽收订单的交付，再安排就近配送员接驳剩余订单。",
+        "content": "配送电动车故障无法继续派送。调度侧先把已揽收的订单转给就近的配送员，保证先完成交付；未揽收的订单顺延到下一班次，并同步客服准备统一话术。",
         "action": "reassign + notify",
         "occurred_at": "2026-07-19",
     },
@@ -573,7 +573,7 @@ ANOMALY_TEMPLATES: tuple[dict, ...] = (
         "type": "courier_breakdown",
         "name": "配送员运力中断",
         "severity": "high",
-        "description": "配送员途中车辆故障或临时缺勤，剩余订单需要重新分配。",
+        "description": "配送员途中配送员故障或临时缺勤，剩余订单需要重新分配。",
         "thresholds": {"affected_orders_min": 1},
         "suggested_actions": ["reassign", "escalate"],
         "default_rationale": "运力无法继续执行，需把未完成订单改派给其他配送员。",

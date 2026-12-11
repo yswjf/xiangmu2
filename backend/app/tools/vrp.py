@@ -62,7 +62,7 @@ def _tour_length(sequence: list[str], start_node: str, distance: DistanceFn) -> 
 class GreedyTwoOptSolver:
     """贪心插入构造初始解 + 2-opt 局部优化（支持先后约束）。
 
-    先后约束（如"先取货后送货"）在两个阶段都被强制满足：
+    先后约束（如"先出库揽收后派送"）在两个阶段都被强制满足：
     贪心插入只尝试满足约束的插入位置，2-opt 会跳过破坏约束的反转。
     """
 
@@ -184,7 +184,7 @@ def schedule_lateness(
     :param start_node: 起点
     :param distance: 距离查询函数
     :param tw_end_of: 站点 -> 时间窗上限（小时）；取不到或非正数表示该站点不受限
-    :param speed_kmh: 车辆速度（km/h）
+    :param speed_kmh: 配送员速度（km/h）
     :param service_min: 单站点作业时长（分钟）
     :param start_hour: 出班时刻（小时）
     :return: ``(总超时分钟数, 超时站点数)``
@@ -228,7 +228,7 @@ def repair_lateness(
     :param start_node: 起点
     :param distance: 距离查询函数
     :param tw_end_of: 站点 -> 时间窗上限（小时）
-    :param speed_kmh: 车辆速度（km/h）
+    :param speed_kmh: 配送员速度（km/h）
     :param service_min: 单站点作业时长（分钟）
     :param start_hour: 出班时刻（小时）
     :param precedence: 先后约束映射，``{后继: 前驱}``
@@ -353,7 +353,7 @@ def solve(params: VrpSolveParams) -> dict:
     def slot_distance(a: str, b: str) -> int:
         return network.distance(node_of.get(a, a), node_of.get(b, b))
 
-    # 时间窗：只有送货槽位有截止时刻，取货槽位不受限
+    # 时间窗：只有派送槽位有截止时刻，出库揽收槽位不受限
     tw_end_of: dict[str, float] = {}
     if params.stop_tw_end and len(params.stop_tw_end) == len(slots):
         for slot, deadline in zip(slots, params.stop_tw_end):
@@ -414,14 +414,14 @@ def solve(params: VrpSolveParams) -> dict:
 
 @tool(
     name="vrp.check_reassign",
-    description="校验把若干订单改派给某辆车是否满足载重与时间窗约束",
+    description="校验把若干订单改派给某位配送员是否满足载重与时间窗约束",
     params_model=VrpReassignParams,
 )
 def check_reassign(params: VrpReassignParams, network=None) -> dict:
     """改派可行性校验工具。
 
     :param params: 改派参数
-    :param network: 可选的路网对象，缺省使用全局路网
+    :param network: 可选的配送网络对象，缺省使用全局路网
     :return: 可行性与违规原因
     """
     network = network or get_network()
@@ -463,7 +463,7 @@ def check_reassign(params: VrpReassignParams, network=None) -> dict:
 
     violations: list[str] = []
     if load > params.capacity_kg:
-        violations.append(f"装载 {load:.0f}kg 超过车辆 {params.courier_id} 额定载重 {params.capacity_kg:.0f}kg")
+        violations.append(f"揽收 {load:.0f}kg 超过配送员 {params.courier_id} 额定载重 {params.capacity_kg:.0f}kg")
     late = estimate.get("late_stops") or []
     for item in late:
         violations.append(

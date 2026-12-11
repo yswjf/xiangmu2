@@ -59,7 +59,7 @@ def test_english_enum_query_is_not_used():
 def test_search_respects_anomaly_type_filter():
     """按异常类型过滤后，结果不应混入其它类型。"""
     library = _library()
-    results = library.search("配送车辆临时故障", "courier_breakdown", 5)
+    results = library.search("配送配送员临时故障", "courier_breakdown", 5)
     assert results
     for item in results:
         assert item["anomaly_type"] == "courier_breakdown"
@@ -68,6 +68,6 @@ def test_search_respects_anomaly_type_filter():
 def test_search_returns_scores_in_descending_order():
     """结果按相似度降序返回。"""
     library = _library()
-    results = library.search("配送车辆延误", "delivery_delay", 5)
+    results = library.search("配送超时", "delivery_delay", 5)
     scores = [item["score"] for item in results]
     assert scores == sorted(scores, reverse=True)

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="api-base" content="/api/v1" />
-<title>智慧物流多智能体调度与异常闭环处置</title>
+<title>电商订单履约多智能体调度与异常闭环处置</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235b8cff'/%3E%3Cpath d='M7 22h18M9 22V11l7-4 7 4v11' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
 <style>
   :root {
@@ -93,44 +93,44 @@
 </head>
 <body>
 <header>
-  <h1>智慧物流多智能体调度与异常闭环处置</h1>
+  <h1>电商订单履约多智能体调度与异常闭环处置</h1>
   <span class="sub">Agent Harness · Supervisor 编排 · 代码算事实、模型做解释</span>
   <span style="margin-left:auto" class="badge" id="badge">连接中…</span>
 </header>
 
 <main>
   <section class="card">
-    <h2>调度控制台</h2>
+    <h2>履约控制台</h2>
     <label for="scenario">场景</label>
     <select id="scenario"></select>
     <label for="anomaly">注入异常</label>
     <select id="anomaly">
       <option value="">不注入</option>
-      <option value="courier_breakdown">车辆故障</option>
-      <option value="delivery_delay">配送延误</option>
-      <option value="overload">装载超载</option>
-      <option value="warehouse_surge">仓库爆仓</option>
-      <option value="rush_order">临时插单</option>
+      <option value="courier_breakdown">配送员运力中断</option>
+      <option value="delivery_delay">配送超时</option>
+      <option value="overload">揽收超载</option>
+      <option value="warehouse_surge">出库产能见顶</option>
+      <option value="rush_order">大促临时加单</option>
     </select>
-    <label for="target">目标车辆（可留空）</label>
-    <input type="text" id="target" placeholder="例如 V02" />
+    <label for="target">目标配送员（可留空）</label>
+    <input type="text" id="target" placeholder="例如 C02" />
     <label style="display:flex;align-items:center;gap:8px;margin-top:14px">
       <input type="checkbox" id="harness" checked style="width:auto" />
       <span>启用 Harness 编排（关闭即单 Agent 直出基线）</span>
     </label>
-    <button id="start">开始调度</button>
+    <button id="start">开始履约调度</button>
     <div class="row">
       <button class="ghost" id="reset">清空轨迹</button>
       <button class="ghost" id="eval">跑评测</button>
     </div>
-    <p class="muted" id="hint">选择场景后点击「开始调度」，右侧时间线会实时展示每个 Agent 的动作。</p>
+    <p class="muted" id="hint">选择场景后点击「开始履约调度」，右侧时间线会实时展示每个 Agent 的动作。</p>
     <div class="legend" id="legend"></div>
   </section>
 
   <section class="card">
-    <h2>路网与配送路线</h2>
+    <h2>配送网络与履约路线</h2>
     <svg id="map" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
-    <p class="muted" id="mapHint">运行开始后，这里会按比例绘制路网节点与各车辆路线。</p>
+    <p class="muted" id="mapHint">运行开始后，这里会按比例绘制网络节点与各配送路线。</p>
   </section>
 
   <section class="card">
@@ -149,11 +149,11 @@
     </div>
   </section>
   <section class="card">
-    <h2>复盘报告</h2>
+    <h2>履约复盘报告</h2>
     <pre class="report" id="report">尚未生成。</pre>
   </section>
   <section class="card">
-    <h2>客户通知话术</h2>
+    <h2>买家通知话术</h2>
     <div id="messages"><p class="muted">暂无。</p></div>
   </section>
   <section class="card">
@@ -161,7 +161,7 @@
     <pre class="report" id="metrics">—</pre>
   </section>
   <section class="card">
-    <h2>历史异常案例库 <span class="badge" id="caseBackend">…</span></h2>
+    <h2>历史履约案例库 <span class="badge" id="caseBackend">…</span></h2>
     <div class="row">
       <input type="text" id="caseQuery" placeholder="输入异常描述，检索相似历史处置案例" />
       <button class="ghost" id="caseSearch" style="width:auto;margin-top:0;padding:7px 12px">检索</button>

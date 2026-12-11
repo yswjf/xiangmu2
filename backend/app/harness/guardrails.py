@@ -53,10 +53,10 @@ class Guardrails:
     # ---------- 单项校验 ----------
 
     def check_capacity(self, assignments: list[dict], couriers: list[dict]) -> GuardrailResult:
-        """校验每辆车的装载不超过额定载重。
+        """校验每位配送员的揽收不超过额定载重。
 
         :param assignments: 分派方案
-        :param couriers: 车辆池
+        :param couriers: 配送员池
         :return: 校验结果
         """
         capacity = {str(courier.get("id")): float(courier.get("capacity_kg", 0.0)) for courier in couriers}
@@ -67,12 +67,12 @@ class Guardrails:
             load = float(assignment.get("load_kg", 0.0))
             limit = capacity.get(courier_id)
             if limit is None:
-                violations.append(f"分派方案引用了不存在的车辆 {courier_id}")
+                violations.append(f"分派方案引用了不存在的配送员 {courier_id}")
                 continue
             checked.append(courier_id)
             result = validators.check_capacity(limit, load, self.capacity_buffer_kg)
             if not result["ok"]:
-                violations.append(f"车辆 {courier_id} {result['violation']}")
+                violations.append(f"配送员 {courier_id} {result['violation']}")
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 
     def check_window(self, routes: list[dict]) -> GuardrailResult:
@@ -90,14 +90,14 @@ class Guardrails:
             checked.append(courier_id)
             for violation in result["violations"]:
                 violations.append(
-                    f"车辆 {courier_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
+                    f"配送员 {courier_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
                 )
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 
     def check_precedence(self, routes: list[dict]) -> GuardrailResult:
-        """校验路线上每个订单都是"先取货、后送货"。
+        """校验路线上每个订单都是"先出库揽收、后派送"。
 
-        违反先后约束的路线在现实中无法执行（车还没装上货就要卸货），
+        违反先后约束的路线在现实中无法执行（车还没装上货就要签收），
         属于硬约束，必须在写回黑板前拦下。
 
         :param routes: 路线列表
@@ -123,7 +123,7 @@ class Guardrails:
                     continue
                 if delivery < pickup:
                     violations.append(
-                        f"车辆 {courier_id} 订单 {order_id} 先送货后取货（违反先后约束）"
+                        f"配送员 {courier_id} 订单 {order_id} 先派送后出库揽收（违反先后约束）"
                     )
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 

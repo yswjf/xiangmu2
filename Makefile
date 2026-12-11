@@ -4,21 +4,21 @@
 #   python backend/scripts/generate_data.py    # 造数据
 #   python backend/scripts/seed.py             # 写 SQLite
 #   python backend/scripts/run_eval.py         # 评测并出报告
-#   python backend/scripts/run_demo.py         # 跑一次完整调度 + 异常闭环
+#   python backend/scripts/run_demo.py         # 跑一次完整履约调度 + 异常闭环
 #   bash scripts/smoke_test.sh                 # 接口冒烟
 #   cd backend && python -m pytest -q          # 单元测试
 
 .PHONY: help data seed up down logs test eval eval-gate demo smoke smoke-docker web-up web-down clean
 
 help:
-	@echo "make data   生成合成数据（路网/订单/车辆/异常/场景）"
+	@echo "make data   生成合成数据（配送网络/订单/配送员/异常/场景）"
 	@echo "make seed   把场景数据写入 SQLite"
 	@echo "make up     启动 API 服务（首次会构建镜像）"
 	@echo "make down   停止服务"
 	@echo "make logs   查看日志"
 	@echo "make test   运行后端单元测试"
 	@echo "make eval   运行评测并生成 reports/eval_latest.md"
-	@echo "make demo   跑一次完整调度 + 异常闭环（控制台打印轨迹）"
+	@echo "make demo   跑一次完整履约调度 + 异常闭环（控制台打印轨迹）"
 	@echo "make smoke  执行接口冒烟测试"
 	@echo "make smoke-docker  对 Docker 容器（8010 端口）执行接口冒烟测试"
 	@echo "make web-up  只启动独立前端（nginx 静态托管，8020 端口）"

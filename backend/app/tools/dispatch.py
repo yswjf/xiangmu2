@@ -45,9 +45,9 @@ def build_stops(orders: list[dict]) -> list[dict]:
 
 
 def _estimate(courier: dict, orders: list[dict], network) -> dict:
-    """估算某辆车承接给定订单后的到达情况。
+    """估算某位配送员承接给定订单后的到达情况。
 
-    :param courier: 车辆信息
+    :param courier: 配送员信息
     :param orders: 订单列表
     :param network: 路网
     :return: ETA 估算结果
@@ -75,18 +75,18 @@ def _best_courier(
     weight: float,
     soft_cap: float,
 ) -> dict | None:
-    """在候选车辆中挑选最优的一台。
+    """在候选配送员中挑选最优的一台。
 
     :param order: 订单
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param assigned: 已分配订单
     :param loads: 当前载重
     :param network: 路网
     :param deadline: 时间窗上限
     :param buffer_hours: 时间窗缓冲（小时）
     :param weight: 订单重量
-    :param soft_cap: 装载率软上限
-    :return: 选中的车辆信息，没有可行车辆时返回 None
+    :param soft_cap: 揽收率软上限
+    :return: 选中的配送员信息，没有可行配送员时返回 None
     """
     best: dict | None = None
     best_score: float | None = None
@@ -136,14 +136,14 @@ def pick_courier(
     loads: dict[str, float],
     network,
 ) -> dict | None:
-    """为订单选择最合适的车辆（先在留有余量的车辆里选，再放宽到硬载重上限）。
+    """为订单选择最合适的配送员（先在留有余量的配送员里选，再放宽到硬载重上限）。
 
     :param order: 订单
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param assigned: 已分配订单
     :param loads: 当前载重
     :param network: 路网
-    :return: 选中的车辆信息，没有可行车辆时返回 None
+    :return: 选中的配送员信息，没有可行配送员时返回 None
     """
     weight = float(order.get("weight_kg", 0.0) or 0.0)
     deadline = float(order.get("tw_end", 0.0) or 0.0)
@@ -191,10 +191,10 @@ def reason_for(orders: list[dict]) -> str:
 
 
 def assign_orders(orders: list[dict], couriers: list[dict], network) -> dict:
-    """把订单分配给车辆。
+    """把订单分配给配送员。
 
     :param orders: 订单列表
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param network: 路网
     :return: ``{"assignments": [...], "unassigned": [...]}``
     """
@@ -240,7 +240,7 @@ def validate_assignments(
     """用确定性校验器复核载重与时间窗。
 
     :param assignments: 分派方案
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param orders: 订单表
     :param network: 路网
     :param checker: 工具调用回调 ``checker(name, params) -> ToolResult``

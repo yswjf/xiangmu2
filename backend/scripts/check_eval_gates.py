@@ -40,7 +40,7 @@ GATES: tuple[tuple[str, str, str, float], ...] = (
     ("重规划成功率", "replan_rate", "min", TARGETS["重规划成功率"]),
     ("平均耗时（ms）", "avg_duration_ms", "max", TARGETS["平均耗时（ms）"]),
     ("人工审批拦截率", "approval_rate", "min", TARGETS["人工审批拦截率"]),
-    ("路线合法率（先取货后送货）", "route_validity", "min", TARGETS["路线合法率"]),
+    ("路线合法率（先出库揽收后派送）", "route_validity", "min", TARGETS["路线合法率"]),
 )
 
 #: 真实模型模式下的单场景耗时上限（毫秒）；演示模式的严格目标见 TARGETS

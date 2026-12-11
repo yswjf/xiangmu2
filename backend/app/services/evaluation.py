@@ -127,7 +127,7 @@ class ScenarioResult:
 
     @property
     def route_validity(self) -> float:
-        """路线合法率：满足「先取货后送货」的订单对占比。
+        """路线合法率：满足「先出库揽收后派送」的订单对占比。
 
         这是一个**不自证**的指标：它直接检查产出路线在现实中能否执行，
         与模型是否输出得漂亮无关。
@@ -214,7 +214,7 @@ def _harness_result(
         else:
             compliant += 1
 
-    # 路线合法性：直接检查产出路线里"先取货后送货"是否被满足（不自证指标）
+    # 路线合法性：直接检查产出路线里"先出库揽收后派送"是否被满足（不自证指标）
     routes = blackboard.read("routes") or []
     precedence_violations = 0
     order_pairs = 0
@@ -476,7 +476,7 @@ def render_markdown(result: dict) -> str:
         ("重规划成功率", "replan_rate", "≥ {TARGETS[重规划成功率]:.2f}", 4),
         ("平均耗时（ms，演示模式）", "avg_duration_ms", "< {TARGETS[平均耗时（ms）]:.0f}", 1),
         ("人工审批拦截率", "approval_rate", "= {TARGETS[人工审批拦截率]:.2f}", 4),
-        ("路线合法率（先取货后送货）", "route_validity", "= {TARGETS[路线合法率]:.2f}", 4),
+        ("路线合法率（先出库揽收后派送）", "route_validity", "= {TARGETS[路线合法率]:.2f}", 4),
     ]
     for label, attr, target_fmt, digits in rows:
         target = target_fmt.format(TARGETS=TARGETS)
@@ -540,7 +540,7 @@ def render_markdown(result: dict) -> str:
             f"异常场景重规划成功率 {harness.replan_rate:.2f}。"
         )
         lines.append(
-            f"- 路线合法率（先取货后送货）：Harness {harness.route_validity:.4f}，"
+            f"- 路线合法率（先出库揽收后派送）：Harness {harness.route_validity:.4f}，"
             f"基线 {baseline.route_validity:.4f}（基线不做路径规划，无路线可校验）。"
         )
     lines.append("")

@@ -19,7 +19,7 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class Node:
-    """路网节点。"""
+    """网络节点。"""
 
     id: str
     name: str
@@ -29,7 +29,7 @@ class Node:
 
 
 class RoadNetwork:
-    """无向带权路网。"""
+    """无向带权配送网络。"""
 
     def __init__(self, data: dict) -> None:
         """从字典构造路网。
@@ -175,7 +175,7 @@ def load_network(path: str | Path | None = None) -> RoadNetwork:
     """从 JSON 文件加载路网。
 
     :param path: 路网文件路径，缺省取 ``data/road_network.json``
-    :return: 路网对象
+    :return: 配送网络对象
     """
     target = Path(path) if path else Path(settings.data_dir) / "road_network.json"
     data = json.loads(target.read_text(encoding="utf-8"))
@@ -186,12 +186,12 @@ def get_network(path: str | Path | None = None) -> RoadNetwork:
     """获取进程内路网单例。
 
     :param path: 路网文件路径
-    :return: 路网对象
+    :return: 配送网络对象
     """
     global _NETWORK
     if _NETWORK is None:
         _NETWORK = load_network(path)
-        logger.info("路网已加载：%d 个节点", len(_NETWORK.nodes))
+        logger.info("配送网络已加载：%d 个节点", len(_NETWORK.nodes))
     return _NETWORK
 
 

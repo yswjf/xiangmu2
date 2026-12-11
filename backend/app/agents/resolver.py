@@ -75,11 +75,11 @@ class ResolverAgent(Agent):
 
     @staticmethod
     def _fallback_decision(anomaly: dict) -> dict:
-        """人工驳回后的降级处置：只通知客户，不再提议原方案。"""
+        """人工驳回后的降级处置：只通知买家，不再提议原方案。"""
         return {
             "action_type": "notify",
             "params": {"courier_id": str(anomaly.get("target_id", ""))},
-            "rationale": "人工驳回原处置方案，改为通知客户并持续监控运力",
+            "rationale": "人工驳回原处置方案，改为通知买家并持续监控运力",
         }
 
     def _reference(self, anomaly: dict) -> dict:
@@ -103,7 +103,7 @@ class ResolverAgent(Agent):
         return {"backend": result.value.get("backend", "local"), "cases": result.value.get("cases", [])}
 
     def _build_action(self, anomaly: dict, decision: dict, reference: dict | None = None) -> dict:
-        """构造一条处置动作（含理由与客户话术）。"""
+        """构造一条处置动作（含理由与买家话术）。"""
         action_type = str(decision.get("action_type", "notify"))
         params = dict(decision.get("params") or {})
         status = "pending" if action_type in HUMAN_REQUIRED_ACTIONS else "executed"
@@ -134,22 +134,22 @@ class ResolverAgent(Agent):
         return text or rationale
 
     def _customer_message(self, anomaly: dict, params: dict) -> str:
-        """生成客户通知话术。"""
+        """生成买家通知话术。"""
         order_ids = params.get("order_ids") or []
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
         order_id = str(order_ids[0]) if order_ids else ""
-        customer = str(orders.get(order_id, {}).get("customer", "客户"))
+        customer = str(orders.get(order_id, {}).get("customer", "买家"))
         target = str(params.get("to_courier", "")) or str(params.get("courier_id", ""))
         template = (
             f"{customer}您好，您的订单 {order_id} 因{ANOMALY_LABELS.get(str(anomaly.get('type', '')), '运力安排调整')}"
-            f"需要调整，已安排车辆 {target} 接续处理，我们会持续跟进并第一时间同步进展。"
+            f"需要调整，已安排配送员 {target} 接续处理，我们会持续跟进并第一时间同步进展。"
         )
         if self.ctx.llm_mock:
             return template
         text = self.ctx.llm_text(
             [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"异常类型 {anomaly.get('type')}，客户 {customer}，请写一条通知话术。"},
+                {"role": "user", "content": f"异常类型 {anomaly.get('type')}，买家 {customer}，请写一条通知话术。"},
             ],
             mock_content=template,
         )

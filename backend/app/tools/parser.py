@@ -103,10 +103,10 @@ def extract_times(text: str) -> list[dict]:
 
 
 def extract_customer(text: str) -> str:
-    """抽取客户称谓。
+    """抽取买家称谓。
 
     :param text: 原文
-    :return: 客户名，未识别时返回空串
+    :return: 买家名，未识别时返回空串
     """
     match = CUSTOMER_RE.match(text or "")
     if match:

@@ -213,7 +213,7 @@ def test_check_window_buffer_absorbs_small_delay():
 
 
 def test_extract_numbers_ignores_identifiers_dates_and_times():
-    text = "车辆 C03 从 N12 出发，2026-12-04 09:30 送达，载重 750 公斤。"
+    text = "配送员 C03 从 N12 出发，2026-12-04 09:30 送达，载重 750 公斤。"
     numbers = validators.extract_numbers(text, ["C03", "N12"])
     assert numbers == [750.0]
 
@@ -337,8 +337,8 @@ def test_tool_registry_records_calls():
 def test_hash_embedding_is_deterministic_and_normalized():
     from app.services.embedding import cosine_similarity, hash_embedding
 
-    left = hash_embedding("车辆抛锚需要改派订单")
-    right = hash_embedding("车辆抛锚需要改派订单")
+    left = hash_embedding("配送员抛锚需要改派订单")
+    right = hash_embedding("配送员抛锚需要改派订单")
     assert left == right
     assert len(left) == 512
     assert math.isclose(cosine_similarity(left, right), 1.0, rel_tol=1e-9)
@@ -348,8 +348,8 @@ def test_hash_embedding_is_deterministic_and_normalized():
 def test_hash_embedding_differs_for_different_text():
     from app.services.embedding import cosine_similarity, hash_embedding
 
-    left = hash_embedding("车辆抛锚需要改派订单")
-    right = hash_embedding("仓库爆仓需要暂缓插单")
+    left = hash_embedding("配送员抛锚需要改派订单")
+    right = hash_embedding("仓库出库产能见顶需要暂缓加单")
     assert cosine_similarity(left, right) < 0.9
 
 
@@ -359,7 +359,7 @@ def test_case_search_tool_returns_ranked_similar_cases():
     from app.harness.tool_registry import TOOL_REGISTRY
 
     result = TOOL_REGISTRY.call(
-        "case.search", {"query": "车辆半路抛锚", "anomaly_type": "courier_breakdown", "limit": 3}
+        "case.search", {"query": "配送员半路抛锚", "anomaly_type": "courier_breakdown", "limit": 3}
     )
     assert result.ok is True
     cases = result.value["cases"]
@@ -393,10 +393,10 @@ def test_historical_case_texts_have_no_digits():
 
 
 def test_solver_respects_pickup_before_delivery():
-    """求解器必须保证"先取货、后送货"。
+    """求解器必须保证"先出库揽收、后派送"。
 
     这是本项目曾经存在的真实缺陷：纯按距离插入站点会产出物理上
-    无法执行的路线（车还没装货就要卸货）。
+    无法执行的路线（车还没装货就要签收）。
     """
     network = RoadNetwork(SMALL_GRAPH)
     solver = GreedyTwoOptSolver()
@@ -407,7 +407,7 @@ def test_solver_respects_pickup_before_delivery():
 
 
 def test_solver_respects_precedence_on_random_instances():
-    """在真实路网与真实场景上，所有订单都必须先取货后送货。"""
+    """在真实路网与真实场景上，所有订单都必须先出库揽收后派送。"""
     from app.services.scenario import SCENARIOS, build_scenario
     from app.tools.dispatch import assign_orders
     from app.tools.graph import get_network
@@ -445,7 +445,7 @@ def test_solver_respects_precedence_on_random_instances():
                     continue
                 checked += 1
                 assert sequence.index(pickup) < sequence.index(delivery), (
-                    f"{scenario.id} {order_id} 先送货后取货"
+                    f"{scenario.id} {order_id} 先派送后出库揽收"
                 )
     assert checked > 0, "应当至少检查到一组订单对"
 

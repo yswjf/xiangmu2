@@ -165,7 +165,7 @@ class Supervisor:
     # ---------- 步骤 ----------
 
     def _load_scenario(self) -> None:
-        """装载场景到黑板。"""
+        """揽收场景到黑板。"""
         scenario = self.scenario
         self.ctx.write(
             "orders_raw",
@@ -184,7 +184,7 @@ class Supervisor:
             action="load_scenario",
             state="INIT",
             output_summary=(
-                f"装载订单 {len(scenario.orders)} 条、车辆 {len(scenario.couriers)} 辆"
+                f"揽收订单 {len(scenario.orders)} 条、配送员 {len(scenario.couriers)} 位"
                 + (f"，注入异常 {scenario.anomaly.get('type')}" if scenario.anomaly else "")
             ),
             latency_ms=0,
@@ -290,13 +290,13 @@ class Supervisor:
         if name == "order_parser":
             return f"待解析订单 {len(self.ctx.read('orders_raw') or [])} 条"
         if name == "dispatcher":
-            return f"订单 {len(self.ctx.read('orders') or [])} 条，车辆 {len(self.ctx.read('couriers') or [])} 辆"
+            return f"订单 {len(self.ctx.read('orders') or [])} 条，配送员 {len(self.ctx.read('couriers') or [])} 位"
         if name == "router":
             return f"分派方案 {len(self.ctx.read('assignments') or [])} 条"
         if name == "eta_estimator":
             return f"路线 {len(self.ctx.read('routes') or [])} 条"
         if name == "anomaly_detector":
-            return f"路线 {len(self.ctx.read('routes') or [])} 条，车辆 {len(self.ctx.read('couriers') or [])} 辆"
+            return f"路线 {len(self.ctx.read('routes') or [])} 条，配送员 {len(self.ctx.read('couriers') or [])} 位"
         if name == "resolver":
             return f"异常 {len(self.ctx.read('anomalies') or [])} 条"
         if name == "reporter":

@@ -1,7 +1,7 @@
 """异常规则引擎：阈值全部来自 ``config.py``，判定过程不涉及大模型。
 
-异常类型：delay（延误）、courier_breakdown（车辆故障）、overload（超载）、
-warehouse_surge（爆仓）、rush_order（临时插单）。
+异常类型：delay（延误）、courier_breakdown（配送员故障）、overload（超载）、
+warehouse_surge（出库产能见顶）、rush_order（临时加单）。
 """
 from __future__ import annotations
 
@@ -38,10 +38,10 @@ def _severity_by_late(late_min: float) -> str:
 def check_rules(courier: dict, route: dict, estimate: dict, injected: dict | None = None) -> list[dict]:
     """对照实时状态识别异常。
 
-    :param courier: 车辆信息（capacity_kg、load_kg 等）
+    :param courier: 配送员信息（capacity_kg、load_kg 等）
     :param route: 路线信息（order_ids 等）
     :param estimate: ETA 估算结果
-    :param injected: 注入的异常（模拟真实故障/插单）
+    :param injected: 注入的异常（模拟真实故障/加单）
     :return: 异常事件列表
     """
     events: list[dict] = []
@@ -143,7 +143,7 @@ def _default_severity(anomaly_type: str) -> str:
 
 @tool(
     name="rules.check",
-    description="对照车辆载重、路线时间窗与注入事件识别异常",
+    description="对照配送员载重、路线时间窗与注入事件识别异常",
     params_model=RulesCheckParams,
 )
 def check(params: RulesCheckParams) -> dict:

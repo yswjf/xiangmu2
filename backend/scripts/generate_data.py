@@ -1,4 +1,4 @@
-"""合成数据生成：路网、订单、车辆、异常模板、评测场景。
+"""合成数据生成：路网、订单、配送员、异常模板、评测场景。
 
 固定随机种子，生成后不再变动，保证评测数字可复现。
 
@@ -84,9 +84,9 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    print(f"路网节点 {len(road['nodes'])} 个，边 {len(road['edges'])} 条 -> {DATA_DIR / 'road_network.json'}")
+    print(f"网络节点 {len(road['nodes'])} 个，边 {len(road['edges'])} 条 -> {DATA_DIR / 'road_network.json'}")
     print(f"订单 {len(orders)} 条 -> {DATA_DIR / 'orders.csv'}")
-    print(f"车辆 {len(couriers)} 辆 -> {DATA_DIR / 'couriers.csv'}")
+    print(f"配送员 {len(couriers)} 位 -> {DATA_DIR / 'couriers.csv'}")
     print(f"异常模板 {len(ANOMALY_TEMPLATES)} 个 -> {DATA_DIR / 'anomalies.json'}")
     print(f"评测场景 {len(SCENARIOS)} 个 -> {DATA_DIR / 'scenarios.json'}")
     print(f"历史案例 {len(HISTORICAL_CASES)} 条 -> {DATA_DIR / 'historical_cases.json'}")

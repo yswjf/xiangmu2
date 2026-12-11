@@ -67,7 +67,7 @@ def _normal_scenario():
 
 
 def _breakdown_scenario():
-    """构造一个注入车辆故障的场景。
+    """构造一个注入配送员故障的场景。
 
     :return: 场景数据
     """
@@ -106,7 +106,7 @@ def test_normal_dispatch_completes(tmp_path):
 
 
 def test_trace_contains_all_agents(tmp_path):
-    """轨迹里应出现场景装载与各专职 Agent。"""
+    """轨迹里应出现场景揽收与各专职 Agent。"""
     factory = _make_session_factory(tmp_path)
     context = _make_context("run-trace", factory)
     Supervisor(context, _normal_scenario()).run()
@@ -190,7 +190,7 @@ def test_tool_calls_are_whitelisted(tmp_path):
 
 
 def test_breakdown_triggers_human_approval_and_replan(tmp_path):
-    """车辆故障应挂起等待人工确认，批准后动态重规划并出报告。"""
+    """配送员故障应挂起等待人工确认，批准后动态重规划并出报告。"""
     factory = _make_session_factory(tmp_path)
     context = _make_context("run-anomaly", factory)
     presented: list[dict] = []
@@ -231,7 +231,7 @@ def test_risky_action_is_not_executed_automatically(tmp_path):
 
 
 def test_rejected_action_falls_back_to_notify(tmp_path):
-    """人工驳回后 Resolver 改为通知客户，不重复提议原方案。"""
+    """人工驳回后 Resolver 改为通知买家，不重复提议原方案。"""
     factory = _make_session_factory(tmp_path)
     context = _make_context("run-reject", factory)
 

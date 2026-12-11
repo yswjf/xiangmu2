@@ -8,7 +8,7 @@ class AnomalySpec(BaseModel):
     """注入异常描述。"""
 
     type: str = Field(min_length=1, description="异常类型：delay / courier_breakdown / overload / warehouse_surge / rush_order")
-    target: str = Field(default="", description="目标车辆 ID")
+    target: str = Field(default="", description="目标配送员 ID")
     params: dict = Field(default_factory=dict, description="异常参数")
 
 
@@ -17,7 +17,7 @@ class DispatchRunRequest(BaseModel):
 
     scenario_id: str = Field(default="default", description="场景 ID")
     order_count: int = Field(default=0, ge=0, description="覆盖订单数量")
-    courier_count: int = Field(default=0, ge=0, description="覆盖车辆数量")
+    courier_count: int = Field(default=0, ge=0, description="覆盖配送员数量")
     anomaly: AnomalySpec | None = Field(default=None, description="注入异常")
     harness_enabled: bool | None = Field(default=None, description="是否走 Harness 编排（False 走单 Agent 基线）")
 
@@ -61,7 +61,7 @@ class AnomalyInjectRequest(BaseModel):
 
     run_id: str = Field(min_length=1, description="运行 ID")
     type: str = Field(min_length=1, description="异常类型")
-    target: str = Field(default="", description="目标车辆 ID")
+    target: str = Field(default="", description="目标配送员 ID")
     params: dict = Field(default_factory=dict, description="异常参数")
 
 

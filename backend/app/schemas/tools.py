@@ -33,13 +33,13 @@ class VrpSolveParams(BaseModel):
     solver: str = Field(default="greedy_2opt", description="求解器名称（可插拔）")
     precedence_pairs: list[list[str]] = Field(
         default_factory=list,
-        description="先后约束；每一对 [前, 后] 表示「后」必须排在「前」之后（如取货早于送货）",
+        description="先后约束；每一对 [前, 后] 表示「后」必须排在「前」之后（如出库揽收早于派送）",
     )
     stop_tw_end: list[float] = Field(
         default_factory=list,
-        description="与 stops 一一对应的送货时间窗上限（小时，24 小时制小数）；为空则不做时间窗约束",
+        description="与 stops 一一对应的派送时间窗上限（小时，24 小时制小数）；为空则不做时间窗约束",
     )
-    speed_kmh: float = Field(default=0.0, description="车辆速度（km/h），用于推算到达时刻")
+    speed_kmh: float = Field(default=0.0, description="配送员速度（km/h），用于推算到达时刻")
     service_min: float = Field(default=0.0, description="单站点作业时长（分钟）")
     start_hour: float = Field(default=0.0, description="出班时刻（小时）")
 
@@ -47,10 +47,10 @@ class VrpSolveParams(BaseModel):
 class VrpReassignParams(BaseModel):
     """改派可行性校验参数。"""
 
-    courier_id: str = Field(default="", description="目标车辆 ID")
-    capacity_kg: float = Field(default=0.0, description="车辆额定载重")
-    speed_kmh: float = Field(default=0.0, description="车辆速度")
-    start_node: str = Field(default="", description="车辆起始节点")
+    courier_id: str = Field(default="", description="目标配送员 ID")
+    capacity_kg: float = Field(default=0.0, description="配送员额定载重")
+    speed_kmh: float = Field(default=0.0, description="配送员速度")
+    start_node: str = Field(default="", description="配送员起始节点")
     orders: list[dict] = Field(default_factory=list, description="订单列表，含 pickup/delivery/weight/tw_end")
     buffer_min: float = Field(default=0.0, description="时间窗缓冲（分钟）")
     start_hour: float = Field(default=8.0, description="出班时刻（小时）")
@@ -69,9 +69,9 @@ class StopSpec(BaseModel):
 class EtaEstimateParams(BaseModel):
     """ETA 估算参数。"""
 
-    courier_id: str = Field(default="", description="车辆 ID")
-    speed_kmh: float = Field(gt=0, description="车辆速度（km/h）")
-    start_node: str = Field(min_length=1, description="车辆起始节点")
+    courier_id: str = Field(default="", description="配送员 ID")
+    speed_kmh: float = Field(gt=0, description="配送员速度（km/h）")
+    start_node: str = Field(min_length=1, description="配送员起始节点")
     stops: list[StopSpec] = Field(default_factory=list, description="按行驶顺序排列的站点")
     start_hour: float = Field(default=8.0, description="出发时刻（小时）")
 
@@ -81,14 +81,14 @@ class CostParams(BaseModel):
 
     distance_km: float = Field(ge=0, description="行驶里程（km）")
     duration_h: float = Field(ge=0, description="行驶工时（小时）")
-    load_kg: float = Field(ge=0, description="装载重量（kg）")
+    load_kg: float = Field(ge=0, description="揽收重量（kg）")
     anomaly_count: int = Field(default=0, description="异常次数")
 
 
 class RulesCheckParams(BaseModel):
     """异常规则检查参数。"""
 
-    courier: dict = Field(default_factory=dict, description="车辆信息")
+    courier: dict = Field(default_factory=dict, description="配送员信息")
     route: dict = Field(default_factory=dict, description="路线信息")
     estimate: dict = Field(default_factory=dict, description="ETA 估算结果")
     injected: dict = Field(default_factory=dict, description="注入的异常（可为空）")
@@ -97,9 +97,9 @@ class RulesCheckParams(BaseModel):
 class CapacityParams(BaseModel):
     """载重校验参数。"""
 
-    courier_id: str = Field(default="", description="车辆 ID")
+    courier_id: str = Field(default="", description="配送员 ID")
     capacity_kg: float = Field(ge=0, description="额定载重")
-    load_kg: float = Field(ge=0, description="实际装载")
+    load_kg: float = Field(ge=0, description="实际揽收")
 
 
 class WindowParams(BaseModel):

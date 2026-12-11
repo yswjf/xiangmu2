@@ -1,4 +1,4 @@
-"""Dispatcher：把订单分配给车辆，满足载重与时间窗硬约束。
+"""Dispatcher：把订单分配给配送员，满足载重与时间窗硬约束。
 
 分派算法在 ``tools/dispatch.py`` 中（确定性），大模型只负责解释分配理由。
 """
@@ -49,7 +49,7 @@ class DispatcherAgent(Agent):
         }
         summary = (
             f"分派 {dispatch_summary['assigned_count']} 条订单到 "
-            f"{dispatch_summary['courier_count']} 台车，未分配 {dispatch_summary['unassigned_count']} 条"
+            f"{dispatch_summary['courier_count']} 位配送员，未分配 {dispatch_summary['unassigned_count']} 条"
         )
         return AgentResult(
             agent=self.name,
@@ -68,7 +68,7 @@ class DispatcherAgent(Agent):
         """用确定性校验器复核载重与时间窗。
 
         :param assignments: 分派方案
-        :param couriers: 车辆池
+        :param couriers: 配送员池
         :param network: 路网
         :return: (载重违规, 时间窗违规)
         """
@@ -85,8 +85,8 @@ class DispatcherAgent(Agent):
         :return: 解释文本
         """
         template = (
-            f"共 {len(assignments)} 台车承担配送任务，"
-            f"每台车按载重与时间窗择优承接订单；"
+            f"共 {len(assignments)} 位配送员承担履约任务，"
+            f"每位配送员按载重与承诺时效择优承接订单；"
             f"其中未分配订单 {len(unassigned)} 条。"
         )
         if self.ctx.llm_mock:

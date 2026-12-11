@@ -23,7 +23,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: 运行测试（67 个用例）
+      - name: 运行测试
         working-directory: backend
         run: python -m pytest -q
 
@@ -34,7 +34,7 @@ jobs:
           name: reports
           path: |
             reports/
-            data/logi_dispatch.db
+            data/ecom_fulfillment.db
           if-no-files-found: ignore
 
   eval-gate:
@@ -54,7 +54,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: 跑 10 场景评测并校验 8 项指标
+      - name: 跑 10 场景评测并校验 9 项指标
         working-directory: backend
         run: python scripts/check_eval_gates.py
 
@@ -72,13 +72,13 @@ jobs:
       pgvector:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: logi
-          POSTGRES_PASSWORD: logi
-          POSTGRES_DB: logidispatch
+          POSTGRES_USER: ecom
+          POSTGRES_PASSWORD: ecom
+          POSTGRES_DB: ecomfulfillment
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U logi"
+          --health-cmd "pg_isready -U ecom"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -100,7 +100,7 @@ jobs:
       - name: 验证 pgvector 建表、灌案例与向量检索
         working-directory: backend
         env:
-          CASE_PGVECTOR_URL: postgresql+psycopg://logi:logi@localhost:5432/logidispatch
+          CASE_PGVECTOR_URL: postgresql+psycopg://ecom:ecom@localhost:5432/ecomfulfillment
         run: |
           python - <<'PY'
           from app.core.db import init_db
@@ -110,7 +110,7 @@ jobs:
           library = get_case_library()
           print("后端:", library.backend)
           assert library.backend == "pgvector", "pgvector 后端未生效"
-          cases = library.search("vehicle breakdown reassign orders", "vehicle_breakdown", 2)
+          cases = library.search("配送员运力中断 改派订单", "courier_breakdown", 2)
           print("召回:", [(c["id"], round(c["score"], 4)) for c in cases])
           assert cases, "pgvector 检索无结果"
           PY

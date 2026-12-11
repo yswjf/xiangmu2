@@ -1,4 +1,4 @@
-"""Reporter：生成复盘报告与客户沟通文案。
+"""Reporter：生成复盘报告与买家沟通文案。
 
 报告里的每个数字都来自黑板中的确定性工具输出，大模型只负责组织语言，
 并由 Guardrails 校验数值接地性。
@@ -59,7 +59,7 @@ class ReporterAgent(Agent):
             if item.get("customer_message")
         ]
         report = {
-            "title": "智慧物流调度复盘报告",
+            "title": "电商履约复盘报告",
             "summary": summary,
             "overview": overview,
             "routes": [
@@ -108,7 +108,7 @@ class ReporterAgent(Agent):
         """
         template = (
             f"本次调度共安排 {overview['assigned_count']} 条订单，未分配 {overview['unassigned_count']} 条，"
-            f"由 {overview['courier_count']} 台车执行，"
+            f"由 {overview['courier_count']} 位配送员执行，"
             f"总里程 {overview['total_distance_km']} 公里，总工时 {overview['total_duration_h']} 小时，"
             f"成本 {overview['total_cost']} 元；"
             f"识别异常 {overview['anomaly_count']} 条，生成处置动作 {overview['action_count']} 条，"

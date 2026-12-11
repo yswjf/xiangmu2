@@ -1,4 +1,4 @@
-"""Router：为每台车规划配送顺序与路线。
+"""Router：为每位配送员规划配送顺序与路线。
 
 路径求解全部由工具完成（贪心插入 + 2-opt），本 Agent 不使用大模型。
 """
@@ -18,7 +18,7 @@ class RouterAgent(Agent):
     action = "plan_routes"
 
     def run(self) -> AgentResult:
-        """为所有车辆规划路线。
+        """为所有配送员规划路线。
 
         :return: 执行结果
         """
@@ -69,11 +69,11 @@ class RouterAgent(Agent):
                     "start_node": str(courier.get("start_node", "")),
                     "stops": [key for key, _ in slots],
                     "stop_nodes": [info["node"] for _, info in slots],
-                    # 取货必须早于送货：把 (取货槽位, 送货槽位) 作为先后约束传给求解器
+                    # 出库揽收必须早于派送：把 (出库揽收槽位, 派送槽位) 作为先后约束传给求解器
                     "precedence_pairs": [
                         [f"{order_id}:P", f"{order_id}:D"] for order_id in order_ids
                     ],
-                    # 时间窗：送货槽位带截止时刻，供求解器做超时最小化
+                    # 时间窗：派送槽位带截止时刻，供求解器做超时最小化
                     "stop_tw_end": [info["tw_end"] for _, info in slots],
                     "speed_kmh": float(courier.get("speed_kmh", 30.0) or 30.0),
                     "service_min": settings.service_time_min,
@@ -107,7 +107,7 @@ class RouterAgent(Agent):
             )
 
         total = sum(route["total_distance"] for route in routes)
-        summary = f"为 {len(routes)} 台车规划路线，累计里程 {round(total, 1)} 公里"
+        summary = f"为 {len(routes)} 位配送员规划路线，累计里程 {round(total, 1)} 公里"
         return AgentResult(
             agent=self.name,
             action=self.action,

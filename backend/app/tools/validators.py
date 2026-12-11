@@ -41,8 +41,8 @@ GENERIC_PLACES: frozenset[str] = frozenset(
 def check_capacity(capacity_kg: float, load_kg: float, buffer_kg: float = 0.0) -> dict:
     """校验载重是否超限。
 
-    :param capacity_kg: 车辆额定载重
-    :param load_kg: 实际装载重量
+    :param capacity_kg: 配送员额定载重
+    :param load_kg: 实际揽收重量
     :param buffer_kg: 载重缓冲
     :return: 校验结果
     """
@@ -54,7 +54,7 @@ def check_capacity(capacity_kg: float, load_kg: float, buffer_kg: float = 0.0) -
         "capacity_kg": round(capacity_kg, 1),
         "limit_kg": round(limit, 1),
         "ratio": round(load_kg / capacity_kg, 3) if capacity_kg > 0 else 0.0,
-        "violation": "" if ok else f"装载 {load_kg:.0f}kg 超过上限 {limit:.0f}kg",
+        "violation": "" if ok else f"揽收 {load_kg:.0f}kg 超过上限 {limit:.0f}kg",
     }
 
 
@@ -135,7 +135,7 @@ def grounding_check(
     则工具输出四舍五入到一位后必须等于 ``12.3``，写整数则四舍五入到整数后
     必须相等。这样既允许正常的显示舍入，又不会把 ``999`` 误判成 ``1000``。
 
-    :param text: 待校验文本（报告或客户话术）
+    :param text: 待校验文本（报告或买家话术）
     :param grounded: 允许出现的数值集合
     :param identifiers: 已知标识符
     :param abs_tolerance: 绝对容差
@@ -194,7 +194,7 @@ def check_identifiers(text: str, known_ids: list[str]) -> dict:
 
 @tool(
     name="validators.check_capacity",
-    description="校验车辆装载是否超过额定载重",
+    description="校验揽收量是否超过额定载重",
     params_model=CapacityParams,
 )
 def validate_capacity(params: CapacityParams) -> dict:

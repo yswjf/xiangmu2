@@ -1,4 +1,4 @@
-"""大模型客户端：DeepSeek（OpenAI 兼容协议）+ 无 Key 时的演示降级模式。
+"""大模型买家端：DeepSeek（OpenAI 兼容协议）+ 无 Key 时的演示降级模式。
 
 本机 Python 环境没有安装 openai SDK，因此用标准库 ``urllib.request`` 直连
 ``/chat/completions``，保持"零新增依赖"。
@@ -74,7 +74,7 @@ class LLMClient:
     """
 
     def __init__(self) -> None:
-        """初始化客户端。
+        """初始化买家端。
 
         ``LLM_MOCK_ENABLED=true`` 表示**强制**走演示模式（即使配了 Key），
         用于跑可复现的对照评测；``false`` 时若配了 Key 就走真实模型，
@@ -398,9 +398,9 @@ _client: LLMClient | None = None
 
 
 def get_llm_client() -> LLMClient:
-    """获取进程内单例 LLM 客户端。
+    """获取进程内单例 LLM 买家端。
 
-    :return: 客户端实例
+    :return: 买家端实例
     """
     global _client
     if _client is None:

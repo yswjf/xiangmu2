@@ -1,6 +1,6 @@
 """异常处置决策（确定性部分）：把异常映射成处置动作。
 
-处置理由与客户话术仍由 Resolver 用大模型撰写，这里的函数只负责
+处置理由与买家话术仍由 Resolver 用大模型撰写，这里的函数只负责
 "遇到什么异常 → 该做什么动作、动哪些订单"，保证决策可复现、可测试。
 """
 from __future__ import annotations
@@ -20,16 +20,16 @@ def find_target(
     checker,
     extra_moves: list[dict] | None = None,
 ) -> str | None:
-    """寻找可以接收订单的车辆。
+    """寻找可以接收订单的配送员。
 
     :param assignments: 分派方案
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param orders: 订单表
-    :param source_courier: 源车辆 ID
+    :param source_courier: 源配送员 ID
     :param order_ids: 待转移订单
     :param checker: 工具调用回调 ``checker(name, params) -> ToolResult``
     :param extra_moves: 本轮已规划的转移（用于累计校验）
-    :return: 目标车辆 ID，没有可用车辆时返回 None
+    :return: 目标配送员 ID，没有可用配送员时返回 None
     """
     moving = [orders[order_id] for order_id in order_ids if order_id in orders]
     if not moving:
@@ -41,7 +41,7 @@ def find_target(
         courier = couriers.get(courier_id)
         if not courier:
             continue
-        # 目标车辆已承接的订单 + 待转移订单一起校验，避免改派后再次超载
+        # 目标配送员已承接的订单 + 待转移订单一起校验，避免改派后再次超载
         existing = [
             orders[str(order_id)]
             for order_id in assignment.get("order_ids", [])
@@ -77,12 +77,12 @@ def plan_redistribution(
     order_ids: list[str],
     checker,
 ) -> list[dict]:
-    """把源车辆的订单逐条贪心分配给可接收的车辆。
+    """把源配送员的订单逐条贪心分配给可接收的配送员。
 
     :param assignments: 分派方案
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param orders: 订单表
-    :param source_courier: 源车辆 ID
+    :param source_courier: 源配送员 ID
     :param order_ids: 待转移订单
     :param checker: 工具调用回调
     :return: 转移方案列表 ``[{"to_courier": ..., "order_ids": [...]}]``
@@ -106,10 +106,10 @@ def plan_redistribution(
 
 
 def _source_orders(assignments: list[dict], courier_id: str) -> list[str]:
-    """取某辆车当前承接的订单。
+    """取某位配送员当前承接的订单。
 
     :param assignments: 分派方案
-    :param courier_id: 车辆 ID
+    :param courier_id: 配送员 ID
     :return: 订单 ID 列表
     """
     for item in assignments:
@@ -131,7 +131,7 @@ def _reassign_decision(
 
     :param anomaly: 异常事件
     :param assignments: 分派方案
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param orders: 订单表
     :param checker: 工具调用回调
     :param label: 理由里的场景描述
@@ -144,14 +144,14 @@ def _reassign_decision(
         return {
             "action_type": "notify",
             "params": {"courier_id": courier_id},
-            "rationale": f"车辆 {courier_id} {label}，但没有待转移订单，先通知客户",
+            "rationale": f"配送员 {courier_id} {label}，但没有待转移订单，先通知买家",
         }
     moves = plan_redistribution(assignments, couriers, orders, courier_id, moving, checker)
     if not moves:
         return {
             "action_type": "escalate",
             "params": {"courier_id": courier_id},
-            "rationale": f"车辆 {courier_id} {label}，且没有其他车辆可以承接 {len(moving)} 条订单，需人工调度",
+            "rationale": f"配送员 {courier_id} {label}，且没有其他配送员可以承接 {len(moving)} 条订单，需人工调度",
         }
     targets = "、".join(move["to_courier"] for move in moves)
     return {
@@ -163,7 +163,7 @@ def _reassign_decision(
             "moves": moves,
         },
         "rationale": (
-            f"车辆 {courier_id} {label}，将其承接的 {len(moving)} 条订单改派给车辆 {targets}，"
+            f"配送员 {courier_id} {label}，将其承接的 {len(moving)} 条订单改派给配送员 {targets}，"
             f"改派后载重不超过额定容量"
         ),
     }
@@ -180,7 +180,7 @@ def decide_action(
 
     :param anomaly: 异常事件
     :param assignments: 分派方案
-    :param couriers: 车辆池
+    :param couriers: 配送员池
     :param orders: 订单表
     :param checker: 工具调用回调
     :return: 决策字典（action_type / params / rationale）
@@ -198,24 +198,24 @@ def decide_action(
     if anomaly_type == "overload":
         moving = _source_orders(assignments, courier_id)[-1:]
         return _reassign_decision(
-            anomaly, assignments, couriers, orders, checker, "装载超出额定载重", order_ids=moving
+            anomaly, assignments, couriers, orders, checker, "揽收超出额定载重", order_ids=moving
         )
     if anomaly_type == "warehouse_surge":
         return {
             "action_type": "notify",
             "params": {"courier_id": courier_id},
-            "rationale": f"车辆 {courier_id} 装载率接近上限，暂停接受新的插单并通知相关客户",
+            "rationale": f"配送员 {courier_id} 揽收率接近上限，暂停接受新的加单并通知相关买家",
         }
     if anomaly_type == "rush_order":
         return {
             "action_type": "reroute",
             "params": {"courier_id": courier_id},
-            "rationale": f"车辆 {courier_id} 收到临时插单，重新规划配送顺序并重新估算到达时间",
+            "rationale": f"配送员 {courier_id} 收到临时加单，重新规划配送顺序并重新估算到达时间",
         }
     return {
         "action_type": "notify",
         "params": {"courier_id": courier_id},
-        "rationale": "异常影响范围可控，先行通知客户",
+        "rationale": "异常影响范围可控，先行通知买家",
     }
 
 

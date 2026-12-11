@@ -1,4 +1,4 @@
-/* 智慧物流调度面板：原生 ES Module + SSE，无构建步骤。 */
+/* 智慧电商调度面板：原生 ES Module + SSE，无构建步骤。 */
 
 /**
  * 后端 API 根路径：三级回退，支持前端与后端解耦部署
@@ -64,7 +64,7 @@ async function init() {
     for (const item of scenarios) {
       const option = document.createElement("option");
       option.value = item.id;
-      option.textContent = `${item.id} ${item.name}（${item.kind === "normal" ? "正常" : "异常"}，${item.order_count} 单 / ${item.courier_count} 车）`;
+      option.textContent = `${item.id} ${item.name}（${item.kind === "normal" ? "正常" : "异常"}，${item.order_count} 单 / ${item.courier_count} 位）`;
       select.appendChild(option);
     }
     const anomaly = scenarios.find((item) => item.anomaly);
@@ -140,7 +140,7 @@ function handleEvent(event) {
       state.nodes = new Map((event.nodes || []).map((node) => [node.id, node]));
       state.routes = [];
       drawMap();
-      el("mapHint").textContent = `已装载订单 ${event.order_count} 条、车辆 ${event.courier_count} 辆，等待路径规划…`;
+      el("mapHint").textContent = `已揽收订单 ${event.order_count} 条、配送员 ${event.courier_count} 位，等待路径规划…`;
       break;
     case "trace":
       addStep(event);
@@ -265,7 +265,7 @@ async function decide(decision) {
       body: JSON.stringify({
         run_id: state.runId,
         action_id: action.action_id,
-        approved_by: "调度主管",
+        approved_by: "履约调度主管",
         reason: decision === "reject" ? "运力不足，需要人工重新安排" : "",
       }),
     });
@@ -291,7 +291,7 @@ async function showResult(event) {
       `Agent 步数：${detail.steps}`,
       `重规划：${detail.replans}`,
       `订单：${overview.assigned_count ?? "-"} / ${overview.order_count ?? "-"} 条`,
-      `车辆：${overview.courier_count ?? "-"} 台`,
+      `配送员：${overview.courier_count ?? "-"} 位`,
       `里程：${overview.total_distance_km ?? "-"} 公里`,
       `成本：${overview.total_cost ?? "-"} 元`,
       `异常：${overview.anomaly_count ?? "-"} 条`,
@@ -385,7 +385,7 @@ function drawMap() {
   if (!state.nodes.size) {
     return;
   }
-  // 路网节点（坐标在 [0,100]，直接映射到 viewBox）
+  // 网络节点（坐标在 [0,100]，直接映射到 viewBox）
   for (const node of state.nodes.values()) {
     svg.appendChild(
       make("circle", {
@@ -408,7 +408,7 @@ function drawMap() {
     svg.appendChild(label);
   }
 
-  // 车辆路线
+  // 配送路线
   state.routes.forEach((route, index) => {
     const color = state.colors[index % state.colors.length];
     const points = [route.start_node, ...(route.ordered_nodes || [])]
@@ -449,8 +449,8 @@ function drawMap() {
     })
     .join("");
   el("mapHint").textContent = state.routes.length
-    ? `共 ${state.routes.length} 条路线（站点间直线示意），节点圆点为仓库/站点。`
-    : "运行开始后，这里会按比例绘制路网节点与各车辆路线。";
+    ? `共 ${state.routes.length} 条路线（站点间直线示意），节点圆点为发货仓/收货点。`
+    : "运行开始后，这里会按比例绘制网络节点与各配送路线。";
 }
 
 function escapeHtml(text) {

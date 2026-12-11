@@ -29,7 +29,7 @@ from app.services.scenario import (  # noqa: E402
 
 def main() -> None:
     """执行一次演示调度。"""
-    parser = argparse.ArgumentParser(description="物流多智能体调度演示")
+    parser = argparse.ArgumentParser(description="电商多智能体调度演示")
     parser.add_argument("--scenario", default="", help="评测场景 ID，例如 S07")
     parser.add_argument("--approve", action="store_true", help="自动批准待审批动作")
     parser.add_argument("--timeout", type=float, default=120.0, help="等待超时（秒）")
@@ -49,7 +49,7 @@ def main() -> None:
     else:
         data = load_default_scenario()
 
-    print(f"场景：{data.name or data.id}（订单 {len(data.orders)} 条，车辆 {len(data.couriers)} 辆）")
+    print(f"场景：{data.name or data.id}（订单 {len(data.orders)} 条，配送员 {len(data.couriers)} 位）")
     if data.anomaly:
         print(f"注入异常：{data.anomaly.get('type')} -> {data.anomaly.get('target')}")
 
@@ -92,7 +92,7 @@ def main() -> None:
         overview = report.get("overview", {})
         print("\n=== 复盘报告 ===")
         print(report.get("summary", ""))
-        print(f"订单 {overview.get('order_count')} 条 / 车辆 {overview.get('courier_count')} 台 / "
+        print(f"订单 {overview.get('order_count')} 条 / 配送员 {overview.get('courier_count')} 台 / "
               f"里程 {overview.get('total_distance_km')} 公里 / 成本 {overview.get('total_cost')} 元 / "
               f"异常 {overview.get('anomaly_count')} 条")
 

@@ -26,7 +26,7 @@ def _naive_plan(scenario: ScenarioData, orders: list[dict], couriers: list[dict]
 
     :param scenario: 场景
     :param orders: 订单
-    :param couriers: 车辆
+    :param couriers: 配送员
     :return: 方案字典
     """
     assignments: list[dict] = []
@@ -60,13 +60,13 @@ def _naive_report(orders: list[dict], couriers: list[dict]) -> str:
     """构造朴素复盘文本（演示模式占位）。
 
     :param orders: 订单
-    :param couriers: 车辆
+    :param couriers: 配送员
     :return: 报告文本
     """
     total_weight = sum(float(item.get("weight_kg", 0.0) or 0.0) for item in orders)
     return (
-        f"本次共安排 {len(orders)} 条订单、{len(couriers)} 台车参与配送，"
-        f"累计货物 {total_weight} 公斤，预计整体配送效率良好、客户满意。"
+        f"本次共安排 {len(orders)} 条订单、{len(couriers)} 位配送员参与配送，"
+        f"累计包裹 {total_weight} 公斤，预计整体配送效率良好、买家满意。"
     )
 
 
@@ -79,13 +79,13 @@ def _detect_anomalies(
     """单 Agent 基线的异常检测。
 
     基线只做一次性直出，没有路径规划也没有 ETA 推算，
-    因此只能识别「装载类」异常与场景显式注入的异常；
+    因此只能识别「揽收类」异常与场景显式注入的异常；
     依赖到达时刻才能判定的延误类异常它发现不了——这正是基线的固有限制。
 
     :param scenario: 场景数据
-    :param grouped: 车辆到订单 ID 列表的映射
+    :param grouped: 配送员到订单 ID 列表的映射
     :param orders: 订单列表
-    :param couriers: 车辆列表
+    :param couriers: 配送员列表
     :return: 异常事件列表
     """
     weights = {str(item["id"]): float(item.get("weight_kg", 0.0) or 0.0) for item in orders}
@@ -112,7 +112,7 @@ def _detect_anomalies(
             event["id"] = f"{event.get('type')}:{event.get('target_id')}"
             events.append(event)
 
-    # 场景显式注入的异常（如车辆故障、临时插单）——基线同样能"看到"，
+    # 场景显式注入的异常（如配送员故障、临时加单）——基线同样能"看到"，
     # 但不会为此重新规划，只是直接执行处置动作。
     injected = scenario.anomaly or {}
     if injected.get("type"):
@@ -160,9 +160,9 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
         load = sum(weights.get(order_id, 0.0) for order_id in order_ids)
         result = validators.check_capacity(capacity_map.get(courier_id, 0.0), load)
         if not result["ok"]:
-            violations.append(f"车辆 {courier_id} {result['violation']}")
+            violations.append(f"配送员 {courier_id} {result['violation']}")
     unknown_couriers = [vid for vid in grouped if vid not in capacity_map]
-    violations.extend(f"引用了不存在的车辆 {vid}" for vid in unknown_couriers)
+    violations.extend(f"引用了不存在的配送员 {vid}" for vid in unknown_couriers)
 
     # 异常检测与处置：单 Agent 基线也会用同一套规则引擎发现异常并给出处置动作，
     # 区别只在于它一次性直出、未经人工审批即标记为 executed。
@@ -207,8 +207,8 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
         agent="single_agent",
         action="single_pass_plan",
         state="SINGLE",
-        input_summary=f"订单 {len(orders)} 条，车辆 {len(couriers)} 辆",
-        output_summary=f"一次性方案：{len(grouped)} 台车承接，违规 {len(violations)} 项",
+        input_summary=f"订单 {len(orders)} 条，配送员 {len(couriers)} 位",
+        output_summary=f"一次性方案：{len(grouped)} 位配送员承接，违规 {len(violations)} 项",
         tool_calls=[],
         guardrail={"ok": not violations, "violations": violations},
         latency_ms=int((time.perf_counter() - started) * 1000),
@@ -218,7 +218,7 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
     )
 
     report = {
-        "title": "物流调度复盘报告（单 Agent 基线）",
+        "title": "电商调度复盘报告（单 Agent 基线）",
         "summary": report_text,
         "overview": {
             "order_count": len(orders),
@@ -247,7 +247,7 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
         "grounded_numbers": grounded,
     }
     logger.info(
-        "单 Agent 基线完成：%s 台车承接，违规 %s 项，数值接地 %s",
+        "单 Agent 基线完成：%s 位配送员承接，违规 %s 项，数值接地 %s",
         len(grouped),
         len(violations),
         grounding["ratio"],

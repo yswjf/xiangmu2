@@ -1,4 +1,4 @@
-"""场景接口：场景列表、装载与重置。"""
+"""场景接口：场景列表、揽收与重置。"""
 from __future__ import annotations
 
 from fastapi import APIRouter, status
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/scenarios", tags=["场景"])
 
 
 class LoadScenarioRequest(BaseModel):
-    """装载场景请求。"""
+    """揽收场景请求。"""
 
     scenario_id: str = Field(default="default", description="场景 ID")
 
@@ -61,9 +61,9 @@ def list_scenarios() -> list[ScenarioOut]:
     return result
 
 
-@router.post("/load", summary="装载场景到数据库")
+@router.post("/load", summary="揽收场景到数据库")
 def load_scenario(payload: LoadScenarioRequest) -> dict:
-    """把场景数据写入 SQLite（订单 / 车辆 / 场景定义）。
+    """把场景数据写入 SQLite（订单 / 配送员 / 场景定义）。
 
     :param payload: 场景 ID
     :return: 处理结果
@@ -122,7 +122,7 @@ def load_scenario(payload: LoadScenarioRequest) -> dict:
             )
         )
         session.commit()
-    logger.info("场景已装载：%s（订单 %s 条，车辆 %s 辆）", data.id, len(data.orders), len(data.couriers))
+    logger.info("场景已揽收：%s（订单 %s 条，配送员 %s 位）", data.id, len(data.orders), len(data.couriers))
     return {
         "ok": True,
         "scenario_id": data.id,
@@ -133,7 +133,7 @@ def load_scenario(payload: LoadScenarioRequest) -> dict:
 
 @router.post("/reset", summary="重置业务数据")
 def reset() -> dict:
-    """清空运行、订单、车辆、路线、异常、动作与轨迹表。
+    """清空运行、订单、配送员、路线、异常、动作与轨迹表。
 
     :return: 处理结果
     """

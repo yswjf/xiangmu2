@@ -1,10 +1,10 @@
 # 独立于其它项目的 compose 定义：
-#   项目名 logi-dispatch（网络 logi-dispatch_default）
-#   容器名 logi-dispatch-api / logi-dispatch-web / logi-dispatch-pgvector
-#   镜像名 logi-dispatch-api:latest / logi-dispatch-web:latest
+#   项目名 ecom-fulfillment（网络 ecom-fulfillment_default）
+#   容器名 ecom-fulfillment-api / ecom-fulfillment-web / ecom-fulfillment-pgvector
+#   镜像名 ecom-fulfillment-api:latest / ecom-fulfillment-web:latest
 #   宿主端口 API_PORT（8010）、WEB_PORT（8020）、PGVECTOR_PORT（5433）
-#   数据卷 logi-dispatch-data / logi-dispatch-reports / logi-dispatch-pgdata
-name: logi-dispatch
+#   数据卷 ecom-fulfillment-data / ecom-fulfillment-reports / ecom-fulfillment-pgdata
+name: ecom-fulfillment
 
 services:
   api:
@@ -14,8 +14,8 @@ services:
       args:
         # 国内网络可改为 python:3.12-slim 或其它镜像源前缀
         BASE_IMAGE: ${BASE_IMAGE:-docker.m.daocloud.io/library/python:3.12-slim}
-    image: logi-dispatch-api:latest
-    container_name: logi-dispatch-api
+    image: ecom-fulfillment-api:latest
+    container_name: ecom-fulfillment-api
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-dev}
@@ -27,6 +27,7 @@ services:
       # Harness 编排开关（false 即单 Agent 直出基线）
       HARNESS_ENABLED: ${HARNESS_ENABLED:-true}
       MAX_AGENT_STEPS: ${MAX_AGENT_STEPS:-30}
+      SHIFT_START_HOUR: ${SHIFT_START_HOUR:-8.0}
       SOLVER_NAME: ${SOLVER_NAME:-greedy_2opt}
       # 大模型（留空即演示模式）
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -40,14 +41,14 @@ services:
       REPORTS_DIR: /app/reports
       WEB_DIR: /app/web
       RUNTIME_DIR: /app/runtime
-      SQLITE_PATH: /app/runtime/logi_dispatch.db
+      SQLITE_PATH: /app/runtime/ecom_fulfillment.db
       # 历史案例库 pgvector 后端（连不上时自动退回本地向量检索）
-      CASE_PGVECTOR_URL: ${CASE_PGVECTOR_URL:-postgresql+psycopg://logi:logi@pgvector:5432/logidispatch}
+      CASE_PGVECTOR_URL: ${CASE_PGVECTOR_URL:-postgresql+psycopg://ecom:ecom@pgvector:5432/ecomfulfillment}
       CASE_EMBEDDING_DIM: ${CASE_EMBEDDING_DIM:-512}
       CASE_TOP_K: ${CASE_TOP_K:-3}
     volumes:
-      - logi-dispatch-data:/app/runtime
-      - logi-dispatch-reports:/app/reports
+      - ecom-fulfillment-data:/app/runtime
+      - ecom-fulfillment-reports:/app/reports
     ports:
       - "${API_PORT:-8010}:8000"
     depends_on:
@@ -60,7 +61,7 @@ services:
       retries: 5
       start_period: 10s
     networks:
-      - logi-dispatch
+      - ecom-fulfillment
 
   # 前端独立部署：nginx 静态托管 + /api 反向代理到 api 容器（前后端解耦）
   web:
@@ -68,8 +69,8 @@ services:
       context: ./web
       args:
         BASE_IMAGE: ${NGINX_IMAGE:-docker.m.daocloud.io/library/nginx:alpine}
-    image: logi-dispatch-web:latest
-    container_name: logi-dispatch-web
+    image: ecom-fulfillment-web:latest
+    container_name: ecom-fulfillment-web
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8020}:8080"
@@ -82,37 +83,37 @@ services:
       retries: 5
       start_period: 10s
     networks:
-      - logi-dispatch
+      - ecom-fulfillment
 
   pgvector:
     image: ${PGVECTOR_IMAGE:-docker.m.daocloud.io/pgvector/pgvector:pg16}
-    container_name: logi-dispatch-pgvector
+    container_name: ecom-fulfillment-pgvector
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${PGVECTOR_USER:-logi}
-      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD:-logi}
-      POSTGRES_DB: ${PGVECTOR_DB:-logidispatch}
+      POSTGRES_USER: ${PGVECTOR_USER:-ecom}
+      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD:-ecom}
+      POSTGRES_DB: ${PGVECTOR_DB:-ecomfulfillment}
     ports:
       - "${PGVECTOR_PORT:-5433}:5432"
     volumes:
-      - logi-dispatch-pgdata:/var/lib/postgresql/data
+      - ecom-fulfillment-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${PGVECTOR_USER:-logi} -d ${PGVECTOR_DB:-logidispatch}"]
+      test: ["CMD-SHELL", "pg_isready -U ${PGVECTOR_USER:-logi} -d ${PGVECTOR_DB:-ecomfulfillment}"]
       interval: 10s
       timeout: 5s
       retries: 10
     networks:
-      - logi-dispatch
+      - ecom-fulfillment
 
 networks:
-  logi-dispatch:
-    name: logi-dispatch_default
+  ecom-fulfillment:
+    name: ecom-fulfillment_default
     driver: bridge
 
 volumes:
-  logi-dispatch-data:
-    name: logi-dispatch-data
-  logi-dispatch-reports:
-    name: logi-dispatch-reports
-  logi-dispatch-pgdata:
-    name: logi-dispatch-pgdata
+  ecom-fulfillment-data:
+    name: ecom-fulfillment-data
+  ecom-fulfillment-reports:
+    name: ecom-fulfillment-reports
+  ecom-fulfillment-pgdata:
+    name: ecom-fulfillment-pgdata

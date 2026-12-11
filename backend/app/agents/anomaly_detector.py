@@ -75,7 +75,7 @@ class AnomalyDetectorAgent(Agent):
                 continue
             for event in result.value.get("events", []):
                 event = dict(event)
-                # 稳定的异常 ID：同一车辆同一类型在多轮重规划中保持一致
+                # 稳定的异常 ID：同一配送员同一类型在多轮重规划中保持一致
                 event["id"] = f"{event.get('type')}:{event.get('target_id')}"
                 event["detected_by"] = self.name
                 anomalies.append(event)
@@ -95,10 +95,10 @@ class AnomalyDetectorAgent(Agent):
 
     @staticmethod
     def _injected_for(plan: dict, courier_id: str) -> dict:
-        """取出作用于指定车辆的注入异常。
+        """取出作用于指定配送员的注入异常。
 
         :param plan: 注入计划
-        :param courier_id: 车辆 ID
+        :param courier_id: 配送员 ID
         :return: 注入异常字典
         """
         if not plan:

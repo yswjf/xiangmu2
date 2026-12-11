@@ -30,7 +30,7 @@ class EtaEstimatorAgent(Agent):
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
         anomalies = self.ctx.read("anomalies") or []
 
-        # 异常按目标车辆归集，用于计算该车的异常罚金
+        # 异常按目标配送员归集，用于计算该车的异常罚金
         anomalies_by_courier: dict[str, int] = {}
         for anomaly in anomalies:
             target = str(anomaly.get("target_id", "") or "")

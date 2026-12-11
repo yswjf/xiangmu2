@@ -30,7 +30,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
-    description="多智能体编排框架（Agent Harness）驱动的智慧物流调度与异常闭环处置系统",
+    description="多智能体编排框架（Agent Harness）驱动的智慧电商调度与异常闭环处置系统",
     lifespan=lifespan,
 )
 

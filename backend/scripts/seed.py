@@ -1,4 +1,4 @@
-"""把场景数据写入 SQLite（订单 / 车辆 / 场景定义）。
+"""把场景数据写入 SQLite（订单 / 配送员 / 场景定义）。
 
 用法::
 
@@ -26,7 +26,7 @@ from app.services.scenario import (  # noqa: E402
 
 
 def main() -> None:
-    """装载场景数据。"""
+    """揽收场景数据。"""
     parser = argparse.ArgumentParser(description="写入场景数据")
     parser.add_argument("--scenario", default="default", help="场景 ID")
     args = parser.parse_args()
@@ -85,7 +85,7 @@ def main() -> None:
             )
         )
         session.commit()
-    print(f"场景 {data.id} 已写入：订单 {len(data.orders)} 条，车辆 {len(data.couriers)} 辆")
+    print(f"场景 {data.id} 已写入：订单 {len(data.orders)} 条，配送员 {len(data.couriers)} 位")
 
 
 if __name__ == "__main__":
