@@ -451,7 +451,7 @@ def render_markdown(result: dict) -> str:
     harness = chains.get(HARNESS)
     baseline = chains.get(BASELINE)
     lines: list[str] = []
-    lines.append("# 多智能体调度系统评测报告")
+    lines.append("# 电商订单履约多智能体调度系统评测报告")
     lines.append("")
     lines.append(f"- 生成时间：{result['generated_at']}")
     lines.append(f"- 评测场景：{result['scenario_count']} 个（5 正常 + 5 异常），随机种子 {settings.eval_seed}")

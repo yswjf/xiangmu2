@@ -102,7 +102,7 @@ class GuardrailResult:
     def to_dict(self) -> dict
 
 class Guardrails:
-    def check_capacity(self, assignments, vehicles) -> GuardrailResult
+    def check_capacity(self, assignments, couriers) -> GuardrailResult
     def check_window(self, routes) -> GuardrailResult
     def check_orders(self, orders) -> GuardrailResult
     def check_anomalies(self, anomalies) -> GuardrailResult
@@ -180,14 +180,14 @@ class CheckpointStore:
 | 模块 | 关键函数 | 契约 |
 | --- | --- | --- |
 | `graph.py` | `RoadNetwork.distance(a,b)` / `.shortest_path(a,b)` / `.distance_matrix(nodes)` | 距离单位 km；不可达返回 -1；全对距离矩阵按源点缓存 |
-| `vrp.py` | `get_solver(name).solve(start, stops, distance)` | 只改顺序不改集合；`vrp.solve` 工具支持 `stop_nodes` 做"槽位→节点"映射（同一仓库多个订单时节点重复） |
-| `eta.py` | `estimate_route(params, network=None)` | `network` 参数供测试注入小路网；输出含每站 `arrival_hour` 与 `late_min` |
+| `vrp.py` | `get_solver(name).solve(start, stops, distance)` | 只改顺序不改集合；`vrp.solve` 工具支持 `stop_nodes` 做"槽位→节点"映射（同一仓多个订单时节点重复） |
+| `eta.py` | `estimate_route(params, network=None)` | `network` 参数供测试注入小配送网络；输出含每站 `arrival_hour` 与 `late_min` |
 | `cost.py` | `calc_cost(distance_km, duration_h, load_kg, anomaly_count)` | 单价来自 `config.py` |
 | `rules.py` | `check_rules(vehicle, route, estimate, injected)` | 阈值来自 `config.py`；返回事件列表 |
 | `validators.py` | `check_capacity` / `check_window` / `grounding_check` / `extract_numbers` | `grounding_check` 按文本小数位数舍入比对（见技术报告 §5.5） |
 | `parser.py` | `parse_order_text(raw_text, nodes, order_id)` | 规则兜底抽取；输出 `parse_source="rule"` |
-| `dispatch.py` | `assign_orders(orders, vehicles, network)` | 返回 `{"assignments", "unassigned"}`；不改入参 |
-| `handling.py` | `decide_action(anomaly, assignments, vehicles, orders, checker)` | `checker` 是工具调用回调（`ctx.call_tool`），保持工具层不依赖上下文 |
+| `dispatch.py` | `assign_orders(orders, couriers, network)` | 返回 `{"assignments", "unassigned"}`；不改入参 |
+| `handling.py` | `decide_action(anomaly, assignments, couriers, orders, checker)` | `checker` 是工具调用回调（`ctx.call_tool`），保持工具层不依赖上下文 |
 | `cases.py` | `case.search` 工具 | 返回 `backend` 字段标明是 pgvector 还是本地 |
 
 ---
@@ -241,7 +241,7 @@ def get_case_library() -> CaseLibrary
 | --- | --- | --- |
 | `run_started` | `run_id, scenario_id, harness_enabled, llm_mock, nodes[], order_count, vehicle_count` | 开头 |
 | `trace` | `step_no, agent, action, state, input_summary, output_summary, tool_calls[], guardrail, latency_ms, tokens` | 每个 Agent 步 |
-| `routes` | `routes[{vehicle_id, start_node, ordered_nodes, total_distance}]` | 路径规划后（前端画图） |
+| `routes` | `routes[{courier_id, start_node, ordered_nodes, total_distance}]` | 路径规划后（前端画图） |
 | `replan` | `reason, replans` | 动态重规划 |
 | `awaiting_human` | `action_id, action_type, rationale, params` | 等待人工审批 |
 | `human_decision` | `action_id, decision, approved_by, reason` | 人工决策后 |

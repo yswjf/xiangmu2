@@ -1,4 +1,4 @@
-# 智慧物流多智能体调度与异常闭环处置系统
+# 电商订单履约多智能体调度与异常闭环处置系统
 
 > 基于**多智能体编排框架（Agent Harness）**：把订单解析、任务分派、路径规划、ETA/成本核算、异常识别与闭环处置拆成 7 个专职 Agent，
 > 由自研轻量 Harness 统一编排（Supervisor 状态机 + 黑板共享状态 + 工具注册表 + 硬约束 Guardrails + 检查点续跑 + 全链路 Tracer + 人在回路）。
@@ -12,14 +12,14 @@
 | --- | --- |
 | 🧠 多智能体编排 | 自研 Harness 内核：显式状态机路由 Agent，黑板按 key 分区并带版本号与写入者标记 |
 | 🧰 工具调用受控 | 工具名白名单 + Pydantic 参数强校验，校验失败直接返回结构化错误，不进大模型，杜绝幻觉调用 |
-| 🛡️ 硬约束守卫 | 载重、时间窗、动作权限、标识符真实性、**数值接地**五类守卫，写回黑板前强制校验，不通过则打回重做 |
+| 🛡️ 硬约束守卫 | 载重、承诺时效、动作权限、标识符真实性、**数值接地**五类守卫，写回黑板前强制校验，不通过则打回重做 |
 | 🔁 动态重规划 | 异常处置改变运力后自动回到 ROUTE/ESTIMATE 重算，而不是从头再来 |
 | 🙋 人在回路 | `reassign`/`escalate` 必须挂起等待人工审批，审批门拦截率 100% |
 | 🧭 确定性工具层 | Dijkstra 最短路、贪心插入 + 2-opt（可插拔求解器）、ETA/成本公式、异常规则引擎 |
 | 📚 历史案例复用 | 哈希向量 + pgvector 余弦检索，处置前召回同类历史案例并引用既有经验（不可用时自动退回本地向量检索） |
 | 📡 可观测 | 每步写入 `trace_steps` 表，SSE 实时推送到前端时间线；评测与前端消费同一张表 |
 | 🔌 断点续跑 | 每步持久化状态机与黑板快照到 `checkpoints`，进程崩溃后可从最后一步恢复 |
-| 📊 可评测 | 10 个固定场景 × 2 条链路（Harness / 单 Agent 基线）的 8 项指标对照，输出 Markdown 报告 |
+| 📊 可评测 | 10 个固定场景 × 2 条链路（Harness / 单 Agent 基线）的 9 项指标对照，输出 Markdown 报告 |
 | 🧱 前后端解耦 | 前端为纯静态 ES Module，可用 nginx 独立部署，API 基址运行时可配 |
 
 **与 `mfg-qc-rag`（RAG + 单智能体 + SPC）的互补关系**：前者展示"检索增强 + 单智能体"，本项目展示"多智能体协同 + 编排框架 + 工具调用 + 人在回路 + 可观测评测"，两者共享"代码算事实、模型做解释"的设计哲学。
@@ -34,7 +34,7 @@
 | 简历与面试材料 | `docs/简历与面试材料.md` | 5 种简历写法、3 档自我介绍话术、讲解稿、23 条追问预案、演示动线 |
 | 项目技术报告 | `docs/项目技术报告.md` | 业务痛点、架构、Harness 内核逐层剖析、取舍清单、评测口径与局限 |
 | 模块与接口契约 | `docs/contracts.md` | 黑板 / 工具 / 守卫 / 状态机的对外契约与不变量、HTTP API 全表 |
-| 评测报告 | `reports/eval_mock.md`（演示模式，可逐位复现）<br>`reports/eval_with_llm.md`（真实模型 qwen-plus） | 10 场景 × 2 链路的 9 项指标对照，两份并列随仓库提交 |
+| 评测报告 | `reports/eval_mock.md`（演示模式，可逐位复现）<br>`reports/eval_with_llm.md`（真实模型 qwen-plus） | 10 场景 × 2 链路的 9 项指标对照，两份并列随仓提交 |
 | 界面截图 | `docs/screenshots/` | 轨迹时间线、SVG 路线图、人工审批三个关键界面（headless Edge 实测产出） |
 | 自检脚本 | `scripts/smoke_test.sh`、`scripts/ui_check.mjs` | 接口冒烟 13 项 + 前端真实交互自检（CDP 驱动 Edge） |
 | 一键命令 | `Makefile`、`docker-compose.yml` | 数据/评测/部署/冒烟全部命令化 |
@@ -45,7 +45,7 @@
 
 ```text
                           ┌──────────────────────────────────────────────┐
-   浏览器 (原生 ES Module) │  调度面板：SVG 路线图 / Agent 轨迹时间线      │
+   浏览器 (原生 ES Module) │  履约面板：SVG 路线图 / Agent 轨迹时间线      │
           │  EventSource   │  人工审批条 / 复盘报告 / 历史案例库           │
           │  (SSE, 带 id)  └──────────────────────────────────────────────┘
           │                                ▲
@@ -71,7 +71,7 @@
           ▼
    ┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌──────────────┐
    │ OrderParser   │  │ Dispatcher    │  │ Router        │  │ EtaEstimator │
-   │ 口语订单抽取   │  │ 载重/时间窗分派 │  │ 路径求解       │  │ ETA/成本核算  │
+   │ 买家留言抽取   │  │ 载重/时效分派  │  │ 路径求解       │  │ ETA/成本核算  │
    ├───────────────┤  ├───────────────┤  ├───────────────┤  ├──────────────┤
    │AnomalyDetector│  │ Resolver      │  │ Reporter      │  │  7 个 Agent   │
    │ 规则引擎识别   │  │ 处置决策/升级   │  │ 复盘/话术      │  │  全部 ≤150 行 │
@@ -81,8 +81,8 @@
    ┌────────────────────────────────────────────────────────────────────┐
    │  确定性工具层（无 LLM）                                              │
    │  graph: Dijkstra · vrp: 贪心插入+2-opt（可插拔）· eta: ETA          │
-   │  cost: 成本公式 · rules: 异常规则引擎 · validators: 载重/时间窗/接地  │
-   │  dispatch: 分派算法 · handling: 处置决策 · parser: 口语抽取          │
+   │  cost: 成本公式 · rules: 异常规则引擎 · validators: 载重/时效/接地   │
+   │  dispatch: 分派算法 · handling: 处置决策 · parser: 留言抽取          │
    │  cases: 历史案例检索（pgvector / 本地向量双后端）                     │
    └────────────────────────────────────────────────────────────────────┘
           │                       唯一的解释来源
@@ -99,7 +99,7 @@
 | Supervisor | `harness/supervisor.py` | 状态机规划与路由、动态重规划、人工审批门、最大步数保护 |
 | Blackboard | `harness/blackboard.py` | `{key: {value, version, writer, updated_at}}`，写入归属与冲突检测 |
 | ToolRegistry | `harness/tool_registry.py` | 工具白名单、Pydantic 参数校验、调用记录 |
-| Guardrails | `harness/guardrails.py` | 载重 / 时间窗 / 异常类型 / 动作权限 / 数值接地 / 标识符 |
+| Guardrails | `harness/guardrails.py` | 载重 / 承诺时效 / 异常类型 / 动作权限 / 数值接地 / 标识符 |
 | Checkpoint | `harness/checkpoint.py` | 每步持久化状态机与黑板快照，断点续跑 |
 | Tracer | `harness/tracer.py` | 结构化轨迹落库 + SSE 事件推送（评测与前端共用） |
 
@@ -114,7 +114,7 @@
 | LLM | 通义千问 qwen-plus / DeepSeek（OpenAI 兼容），无 Key 降级演示模式 | 标准库 `urllib` 直连，**零新增依赖**，离线可跑 |
 | 工具层 | 纯 Python：Dijkstra、贪心 + 2-opt、ETA/成本公式、规则引擎 | 无重依赖，数值可控可测 |
 | 检索 | pgvector（余弦距离）+ 哈希向量（无模型依赖） | 历史案例语义召回；pgvector 不可用时自动退回本地向量检索 |
-| 存储 | SQLite（业务 + 轨迹 + 检查点）+ JSON/CSV（路网/数据）+ pgvector（案例） | 零配置起步，按需扩展 |
+| 存储 | SQLite（业务 + 轨迹 + 检查点）+ JSON/CSV（配送网络/数据）+ pgvector（案例） | 零配置起步，按需扩展 |
 | 前端 | 原生 ES Module + SSE + 手写 SVG + nginx 静态托管 | 零构建、可独立部署、流式展示 Agent 协同过程 |
 | 评测 | 内置脚本 + 指标计算 → Markdown 报告 | 简历量化指标来源 |
 
@@ -126,7 +126,7 @@
 ## 5. 目录结构
 
 ```text
-logi-dispatch-mas/
+ecom-fulfillment-mas/
 ├── SPEC.md                     实施规格书
 ├── README.md                   本文件
 ├── Makefile                    up / test / eval / demo / seed（无 make 时用 scripts/ 下等价脚本）
@@ -135,7 +135,7 @@ logi-dispatch-mas/
 │   ├── app/
 │   │   ├── main.py             FastAPI 入口（挂载静态前端）
 │   │   ├── core/               config.py（全部阈值）logging.py llm.py db.py prompts.py
-│   │   ├── models/             SQLAlchemy ORM：Run/Order/Vehicle/Route/AnomalyEvent/
+│   │   ├── models/             SQLAlchemy ORM：Run/Order/Courier/Route/AnomalyEvent/
 │   │   │                       ResolutionAction/TraceStep/Checkpoint/Scenario
 │   │   ├── schemas/            Pydantic 契约：common / dispatch / tools
 │   │   ├── harness/            ★ supervisor / blackboard / tool_registry / guardrails /
@@ -147,8 +147,9 @@ logi-dispatch-mas/
 │   │   │                       case_library（pgvector/本地双后端）embedding（哈希向量）
 │   │   └── api/v1/             health / scenario / dispatch / anomaly / human / eval / case
 │   ├── scripts/                generate_data.py  seed.py  run_demo.py  run_eval.py
-│   └── tests/                  test_tools.py  test_harness.py  test_e2e.py（85 个用例）
-├── data/                       road_network.json  orders.csv  vehicles.csv
+│   └── tests/                  test_tools.py  test_harness.py  test_e2e.py
+│                               test_order_parser.py  test_case_retrieval.py  test_llm_client.py
+├── data/                       road_network.json  orders.csv  couriers.csv
 │                               anomalies.json  scenarios.json  historical_cases.json
 ├── web/                        index.html  app.js  config.js  Dockerfile  nginx.conf
 ├── scripts/                    smoke_test.sh（接口冒烟）  ui_check.mjs（headless Edge 自检）
@@ -195,7 +196,7 @@ node scripts/ui_check.mjs
 
 - `OrderParser`：大模型抽取失败时自动退回规则解析器（口语 → 结构化），订单标记 `parse_source=llm|rule`；
 - `Resolver` / `Reporter`：使用模板化理由与话术，只引用已接地数字，保证数值接地性 100%；
-- 合成数据的 `raw_text` 按固定模板生成，与规则解析器一一对应 → **离线解析准确率 100%**（重量/起讫点/时限/优先级/客户全对）。
+- 合成数据的 `raw_text` 按固定模板生成，与规则解析器一一对应 → **离线解析准确率 100%**（重量/起讫点/时限/优先级/买家全对）。
 
 ### 常见问题
 
@@ -211,16 +212,16 @@ node scripts/ui_check.mjs
 
 ## 7. Docker 部署（与其它项目完全独立）
 
-本项目的 compose 定义与仓库里其它项目**资源零重叠**，可与它们同时运行：
+本项目的 compose 定义与仓里其它项目**资源零重叠**，可与它们同时运行：
 
 | 资源 | 本项目 | 另一个项目（示例） |
 | --- | --- | --- |
-| Compose 项目名 | `logi-dispatch` | `mfg-qc-rag` |
-| 网络 | `logi-dispatch_default` | `mfg-qc-rag_mfgqc` |
-| 容器 | `logi-dispatch-api` / `-web` / `-pgvector` | `mfgqc-api` 等 |
-| 镜像 | `logi-dispatch-api:latest` / `-web` | `mfg-qc-api:latest` |
+| Compose 项目名 | `ecom-fulfillment` | `mfg-qc-rag` |
+| 网络 | `ecom-fulfillment_default` | `mfg-qc-rag_mfgqc` |
+| 容器 | `ecom-fulfillment-api` / `-web` / `-pgvector` | `mfgqc-api` 等 |
+| 镜像 | `ecom-fulfillment-api:latest` / `-web` | `mfg-qc-api:latest` |
 | 宿主端口 | **8010**（API）、**8020**（前端）、**5433**（pgvector） | 8000 / 8080 / 5432 |
-| 数据卷 | `logi-dispatch-data`、`-reports`、`-pgdata` | `mfg-qc-rag_pgdata` 等 |
+| 数据卷 | `ecom-fulfillment-data`、`-reports`、`-pgdata` | `mfg-qc-rag_pgdata` 等 |
 
 ```bash
 docker compose up -d --build     # 构建并启动全部服务
@@ -248,12 +249,12 @@ docker compose down -v            # 停止并删除数据卷
 | `HUMAN_MAX_ROUNDS` | `2` | 人工驳回后允许 Resolver 重新决策的最大轮数 |
 | `SOLVER_NAME` | `greedy_2opt` | 可插拔 VRP 求解器（后续可换 OR-Tools） |
 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 空 / `https://dashscope.aliyuncs.com/compatible-mode/v1` / `qwen-plus` | 大模型接入；Key 留空即演示模式 |
-| `SHIFT_START_HOUR` | `8.0` | 车辆出班时刻（小时），所有 ETA 由此推算 |
-| `CAPACITY_BUFFER_KG` | `0` | 载重校验缓冲 |
-| `TIME_WINDOW_BUFFER_MIN` | `15` | 时间窗允许超出宽限（分钟） |
-| `SERVICE_TIME_MIN` | `10` | 单站卸货服务时长（分钟） |
-| `DELAY_THRESHOLD_MIN` | `20` | 延误判定阈值 |
-| `OVERLOAD_RATIO` / `SURGE_RATIO` | `1.0` / `0.9` | 超载 / 爆仓装载率阈值 |
+| `SHIFT_START_HOUR` | `8.0` | 配送员出班时刻（小时），所有 ETA 由此推算 |
+| `CAPACITY_BUFFER_KG` | `0` | 揽收载重校验缓冲（kg） |
+| `TIME_WINDOW_BUFFER_MIN` | `15` | 承诺时效允许超出宽限（分钟） |
+| `SERVICE_TIME_MIN` | `10` | 单站签收服务时长（分钟） |
+| `DELAY_THRESHOLD_MIN` | `20` | 配送超时判定阈值（分钟） |
+| `OVERLOAD_RATIO` / `SURGE_RATIO` | `1.0` / `0.9` | 揽收超载 / 出库产能见顶的揽收率阈值 |
 | `COST_PER_KM` / `COST_PER_HOUR` / `ANOMALY_PENALTY` | `2.4` / `45` / `120` | 成本参数（元） |
 | `CASE_PGVECTOR_URL` | 空（容器内为 pgvector 地址） | 历史案例库 pgvector 后端；留空则用本地向量检索 |
 | `CASE_EMBEDDING_DIM` / `CASE_TOP_K` | `512` / `3` | 案例向量维度与召回数 |
@@ -267,7 +268,7 @@ docker compose down -v            # 停止并删除数据卷
 | --- | --- | --- |
 | GET | `/api/v1/health` | 健康检查（数据库 / 大模型模式 / 求解器） |
 | GET | `/api/v1/scenarios` | 场景列表（10 个固定评测场景 + 默认演示场景） |
-| POST | `/api/v1/scenarios/load` · `/reset` | 装载场景到 SQLite / 重置业务数据 |
+| POST | `/api/v1/scenarios/load` · `/reset` | 揽收场景到 SQLite / 重置业务数据 |
 | POST | `/api/v1/dispatch/runs` | 创建调度运行，返回 `run_id`（后台线程执行） |
 | GET | `/api/v1/dispatch/runs/{run_id}/events` | **SSE 执行轨迹**（每帧带 `id:`，支持 `Last-Event-ID` 断线续传） |
 | GET | `/api/v1/dispatch/runs/{run_id}` | 运行详情（状态机、步数、报告、待审批动作） |
@@ -289,13 +290,13 @@ SSE 事件类型：`run_started` / `trace` / `routes` / `replan` / `awaiting_hum
 
 | Agent | 职责 | 主要工具 | 用 LLM |
 | --- | --- | --- | --- |
-| OrderParser | 口语订单 → 结构化订单 | 规则抽取器（兜底） | ✅ 抽取 |
-| Dispatcher | 订单分派到车辆（载重 + 时间窗硬约束 + 负载均衡） | `validators.check_capacity` / `check_window` | ✅ 解释理由 |
-| Router | 每台车的配送顺序与路线 | `vrp.solve`（贪心插入 + 2-opt）、`graph.shortest_path` | ❌ |
+| OrderParser | 买家留言 → 结构化订单 | 规则抽取器（底座）+ 模型（语义字段与兜底） | ✅ 抽取 |
+| Dispatcher | 订单分派到配送员（载重 + 承诺时效硬约束 + 负载均衡） | `validators.check_capacity` / `check_window` | ✅ 解释理由 |
+| Router | 每位配送员的配送顺序与路线 | `vrp.solve`（贪心插入 + 2-opt）、`graph.shortest_path` | ❌ |
 | EtaEstimator | ETA / 里程 / 成本 | `eta.estimate`、`cost.calc` | ✅ 解释成本 |
-| AnomalyDetector | 识别延误 / 故障 / 超载 / 爆仓 / 插单 | `rules.check` | ❌ |
-| Resolver | 处置决策、话术、高风险动作升级人工 | `vrp.check_reassign`、`case.search` | ✅ 决策与话术 |
-| Reporter | 复盘报告与客户沟通文案 | 无 | ✅ 撰写 |
+| AnomalyDetector | 识别配送超时 / 运力中断 / 揽收超载 / 出库产能见顶 / 大促加单 | `rules.check` | ❌ |
+| Resolver | 处置决策、买家话术、高风险动作升级人工 | `vrp.check_reassign`、`case.search` | ✅ 决策与话术 |
+| Reporter | 复盘报告与买家沟通文案 | 无 | ✅ 撰写 |
 
 > 约束：每个 Agent 文件 ≤ 150 行，业务逻辑全部下沉到 `tools/`，Agent 只做"读黑板 → 调工具 → 写黑板 → 解释"。
 
@@ -304,7 +305,7 @@ SSE 事件类型：`run_started` / `trace` / `routes` / `replan` / `awaiting_hum
 这是本项目的核心防幻觉机制：
 
 1. **接地集合**来自黑板快照，递归收集工具输出的全部数值叶子（含集合长度）；
-2. 抽取文本数字前先剔除已知标识符（`V03`、`N12`、`ORD-0001`）、日期与时刻，避免误判；
+2. 抽取文本数字前先剔除已知标识符（`C03`、`N12`、`SO-0001`）、日期与时刻，避免误判；
 3. 比较时**按文本自身的小数位数舍入比对**——文本写 `12.3` 则工具输出四舍五入到一位后必须等于 `12.3`，写整数则四舍五入到整数后必须相等，
    因此 `999` 不会被 `1000` 放行，`12.3` 也不会被 `12.34` 误杀；
 4. 守卫不通过 → 打回 Agent 重做一次 → 仍不过则退回模板文案（模板只引用已接地数字）。
@@ -318,8 +319,8 @@ SSE 事件类型：`run_started` / `trace` / `routes` / `replan` / `awaiting_hum
 - Resolver 写入 `status=pending`，**绝不自动执行**；
 - Supervisor 保存 checkpoint、发出 `awaiting_human` 事件并挂起在 `threading.Event` 上；
 - 前端审批按钮调用 `/api/v1/human/approve|reject`，Supervisor 随即继续；
-- 驳回时记录理由，Resolver 改为"通知客户并持续监控"（最多 2 轮），不重复提议原方案；
-- 批准后 Supervisor 把订单真正迁移到目标车辆并**动态重规划**回 ROUTE。
+- 驳回时记录理由，Resolver 改为"通知买家并持续监控"（最多 2 轮），不重复提议原方案；
+- 批准后 Supervisor 把订单真正迁移到目标配送员并**动态重规划**回 ROUTE。
 
 ### 10.4 可插拔求解器
 
@@ -343,22 +344,22 @@ class Solver(Protocol):
 
 ## 11. 评测指标与结果
 
-10 个固定场景（5 正常 + 5 异常：延误 / 车辆故障 / 超载 / 爆仓 / 插单），固定随机种子 42，可复现。
+10 个固定场景（5 正常 + 5 异常：配送超时 / 配送员运力中断 / 揽收超载 / 出库产能见顶 / 大促临时加单），固定随机种子 42，可复现。
 两条链路跑同一批场景：**Harness 链路**（多智能体编排）与**单 Agent 基线**（`HARNESS_ENABLED=false`，有 Key 时调用同一个模型）。
 
 ### 指标对照（`reports/eval_mock.md` 实测结果）
 
 | 指标 | 目标值 | Harness 链路 | 单 Agent 基线 | 差值 |
 | --- | --- | --- | --- | --- |
-| 任务成功率 | ≥ 0.90 | **1.00** | 0.70 | +0.30 |
+| 任务成功率 | ≥ 0.90 | **1.00** | 0.80 | +0.20 |
 | 工具调用准确率 | = 1.00 | **1.00** | n/a（单 Agent 直出，无工具注册表） | — |
 | 数值接地性 | ≥ 0.95 | **1.00** | 0.67 | **+0.33** |
-| 异常处置合规率 | ≥ 0.90 | **1.00** | 0.90 | +0.10 |
-| 平均 Agent 步数 | ≤ 12 | **9.20 步** | 1.00 步 | +8.20 |
+| 异常处置合规率 | ≥ 0.90 | **1.00** | 0.92 | +0.08 |
+| 平均 Agent 步数 | ≤ 12 | **9.40 步** | 1.00 步 | +8.40 |
 | 重规划成功率 | ≥ 0.90 | **1.00** | 0.00 | +1.00 |
-| 平均耗时（单场景，演示模式） | < 1000 ms | **186 ms** | 6.7 ms | +179 ms |
+| 平均耗时（单场景，演示模式） | < 1000 ms | **170 ms** | 6.0 ms | +164 ms |
 | 人工审批拦截率 | = 1.00 | **1.00** | 0.00 | +1.00 |
-| 路线合法率（先取货后送货） | = 1.00 | **1.00** | n/a（基线不做路径规划） | — |
+| 路线合法率（先出库揽收后派送） | = 1.00 | **1.00** | 1.00（基线无路线可校验） | — |
 
 > 说明：
 > - **数值接地性**：报告与话术中出现的每个数字，是否都能追溯到确定性工具输出。基线的一次性方案里没有跑路径与成本工具，
@@ -366,7 +367,8 @@ class Solver(Protocol):
 > - **异常处置合规率**：处置动作是否通过载重/时间窗/权限校验。基线也会用同一套异常规则给出处置动作，但它把高风险改派动作直接执行（无审批门），因此合规率略低于 Harness。
 > - **人工审批拦截率**：需审批的动作是否被真正挂起等待人工，而不是自动执行。基线没有任何审批门，故为 0。
 > - **重规划成功率**：异常处置后是否回到路径与成本重新规划。基线一次性出方案，故为 0。
-> - **路线合法率**：产出路线是否满足"先取货后送货"。这是一个**不自证**的指标——直接检查路线在现实中能否执行，与模型输出是否漂亮无关。
+> - **路线合法率**：产出路线是否满足"先出库揽收后派送"。这是一个**不自证**的指标——直接检查路线在现实中能否执行，与模型输出是否漂亮无关。
+> - **LLM 抽取采纳率**（补充指标，不进 CI 门禁）：订单中采纳了大模型抽取结果的比例。演示模式必然为 0.00；接了真实模型后应当大于 0——这一行用来验证"LLM 负责解析"是不是真的兑现了。
 > - **平均 Agent 步数**：基线只有 1 步（一次调用出方案），但换不来接地性、审批拦截与重规划——这正是"步数少 ≠ 做得好"。
 > - 全部 9 项指标中，Harness 链路 9/9 达标。
 > - 上表为**演示模式**（`LLM_MOCK_ENABLED=true`，确定性模板，指标可逐位复现）的结果；配了 Key 后另有一份真实模型报告 `reports/eval_with_llm.md`。耗时随机器负载小幅波动（本地约 0.19s，容器内约 0.8s），均远低于 1s 目标。
@@ -395,19 +397,19 @@ class Solver(Protocol):
 
 ### 其它可量化结论
 
-- 口语订单规则解析器在默认数据集上 **36/36** 全字段准确（重量、起讫点、时间窗、优先级、客户）。
+- 口语订单规则解析器在默认数据集上 **36/36** 全字段准确（重量、起讫点、时间窗、优先级、买家）。
 - 单元 + 端到端测试共 **85 个用例全绿**（工具层数值正确性 / 黑板权限与冲突 / 守卫与接地 / 案例向量检索 / 路径先后约束与时间窗修复 / 调度与异常闭环）。
-- 一次异常闭环（车辆故障 → 人工审批 → 改派 → 动态重规划 → 出报告）共 12 步，演示模式下端到端 0.2~0.3 s。
+- 一次异常闭环（配送员故障 → 人工审批 → 改派 → 动态重规划 → 出报告）共 12 步，演示模式下端到端 0.2~0.3 s。
 
 ---
 
 ## 12. 简历写法（可直接改写使用）
 
-下面三条是描述模板。指标为本仓库内置评测集（10 个固定场景、种子 42）的实测结果，换成自己的数据后请重新跑 `make eval` 再更新数字。
+下面三条是描述模板。指标为本仓内置评测集（10 个固定场景、种子 42）的实测结果，换成自己的数据后请重新跑 `make eval` 再更新数字。
 
-- **智慧物流多智能体调度与异常闭环处置系统（个人项目）**：面向城市配送场景，自主设计并实现一个轻量多智能体编排框架（Agent Harness），包含 Supervisor 状态机规划、黑板共享状态（版本号 + 写入者 + 冲突检测）、工具注册表（白名单 + Pydantic 参数强校验）、硬约束 Guardrails（载重/时间窗/动作权限/数值接地）、检查点续跑与全链路 Tracer；把订单解析、任务分派、路径规划、ETA/成本核算、异常识别与处置拆分为 7 个专职 Agent，异常触发后自动动态重规划并支持人工审批闭环。10 个固定场景评测下任务成功率 100%、工具调用准确率 100%、数值接地性 100%、异常处置合规率 100%、重规划成功率 100%、人工审批拦截率 100%，平均 Agent 步数 10.0 步、单场景耗时 188ms。
+- **电商订单履约多智能体调度与异常闭环处置系统（个人项目）**：面向电商订单履约场景，自主设计并实现一个轻量多智能体编排框架（Agent Harness），包含 Supervisor 状态机规划、黑板共享状态（版本号 + 写入者 + 冲突检测）、工具注册表（白名单 + Pydantic 参数强校验）、硬约束 Guardrails（载重/承诺时效/动作权限/数值接地）、检查点续跑与全链路 Tracer；把订单解析、任务分派、路径规划、ETA/成本核算、异常识别与处置拆分为 7 个专职 Agent，异常触发后自动动态重规划并支持人工审批闭环。10 个固定场景评测下任务成功率 100%、工具调用准确率 100%、数值接地性 100%、异常处置合规率 100%、重规划成功率 100%、人工审批拦截率 100%，平均 Agent 步数 9.4 步、单场景耗时 170ms。
 - **数值可信与工程化**：所有数值（ETA、里程、成本、载重、时间窗）由确定性工具计算，LLM 仅负责解析、解释与话术，杜绝数字幻觉——实现"数值接地"守卫，报告与话术中的每个数字都必须能追溯到工具输出，按文本精度舍入比对杜绝近似放行；工具调用全部经注册表白名单与参数校验，参数不合法直接返回结构化错误而不进大模型；实现 SSE 实时推送 Agent 执行轨迹的前端时间线与手写 SVG 路线图，轨迹与评测共用同一张 trace 表；内置评测脚本对 Harness 模式与单 Agent 基线做对照，数值接地性与异常处置合规率分别提升 33 / 100 个百分点。
-- **业务建模与检索增强**：将载重约束、时间窗、延误判定、车辆故障、爆仓与临时插单等 5 类异常抽象为可配置规则引擎，把路径规划抽象为可插拔 VRP 求解器协议（贪心插入 + 2-opt 实现，后续可替换 OR-Tools）；引入历史异常案例复用——基于字符 n-gram 哈希向量与 pgvector 余弦检索召回同类历史处置案例并写入处置理由，pgvector 不可用时自动降级为本地向量检索；数据由脚本合成并保证可复现（固定随机种子），口语订单规则解析器在合成集上关键字段准确率 100%，支撑 85 个用例全绿的回归测试。
+- **业务建模与检索增强**：将载重约束、时间窗、延误判定、配送员故障、出库产能见顶与临时加单等 5 类异常抽象为可配置规则引擎，把路径规划抽象为可插拔 VRP 求解器协议（贪心插入 + 2-opt 实现，后续可替换 OR-Tools）；引入历史异常案例复用——基于字符 n-gram 哈希向量与 pgvector 余弦检索召回同类历史处置案例并写入处置理由，pgvector 不可用时自动降级为本地向量检索；数据由脚本合成并保证可复现（固定随机种子），口语订单规则解析器在合成集上关键字段准确率 100%，支撑 85 个用例全绿的回归测试。
 
 ---
 
@@ -431,7 +433,7 @@ class Solver(Protocol):
 
 ## 14. 姊妹项目与技术演进线（mfg-qc-rag）
 
-> 姊妹项目仓库：[yswjf/xiangmu1](https://github.com/yswjf/xiangmu1)，主题是「RAG + 单智能体 + 制造业质量工程」。
+> 姊妹项目仓：[yswjf/xiangmu1](https://github.com/yswjf/xiangmu1)，主题是「RAG + 单智能体 + 制造业质量工程」。
 
 **技术演进线**：从「单智能体怎么把知识用好」到「多智能体怎么把流程跑对」。
 
@@ -454,5 +456,5 @@ class Solver(Protocol):
 | 检索用法 | 用户问题 → 知识库召回 → 带引用回答 | 历史异常案例 → 向量召回 → 处置决策复用 |
 | 防幻觉手段 | 提示词四层硬约束 + 统计数字代码化 | 确定性工具层 + **数值接地守卫** + 守卫打回重做 |
 | 人在回路 | 不合格品状态机（人工评审节点） | 调度处置动作的**审批门**（拦截率 100%） |
-| 业务域 | 制造业质量工程 | 智慧物流运营调度 |
+| 业务域 | 制造业质量工程 | 智慧电商运营调度 |
 | 共同设计哲学 | 代码算事实、模型做解释 | 同左 |
