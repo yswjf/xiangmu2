@@ -49,7 +49,7 @@ def _estimate(courier: dict, orders: list[dict], network) -> dict:
 
     :param courier: 配送员信息
     :param orders: 订单列表
-    :param network: 路网
+    :param network: 配送网络
     :return: ETA 估算结果
     """
     return estimate_route(
@@ -81,7 +81,7 @@ def _best_courier(
     :param couriers: 配送员池
     :param assigned: 已分配订单
     :param loads: 当前载重
-    :param network: 路网
+    :param network: 配送网络
     :param deadline: 时间窗上限
     :param buffer_hours: 时间窗缓冲（小时）
     :param weight: 订单重量
@@ -142,7 +142,7 @@ def pick_courier(
     :param couriers: 配送员池
     :param assigned: 已分配订单
     :param loads: 当前载重
-    :param network: 路网
+    :param network: 配送网络
     :return: 选中的配送员信息，没有可行配送员时返回 None
     """
     weight = float(order.get("weight_kg", 0.0) or 0.0)
@@ -195,7 +195,7 @@ def assign_orders(orders: list[dict], couriers: list[dict], network) -> dict:
 
     :param orders: 订单列表
     :param couriers: 配送员池
-    :param network: 路网
+    :param network: 配送网络
     :return: ``{"assignments": [...], "unassigned": [...]}``
     """
     loads = {str(courier["id"]): 0.0 for courier in couriers}
@@ -242,7 +242,7 @@ def validate_assignments(
     :param assignments: 分派方案
     :param couriers: 配送员池
     :param orders: 订单表
-    :param network: 路网
+    :param network: 配送网络
     :param checker: 工具调用回调 ``checker(name, params) -> ToolResult``
     :return: (载重违规, 时间窗违规)
     """

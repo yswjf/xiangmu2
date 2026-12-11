@@ -29,7 +29,7 @@ def estimate_route(params: EtaEstimateParams, network=None) -> dict:
     """按行驶顺序计算每个站点的到达时刻。
 
     :param params: 估算参数
-    :param network: 可选的配送网络对象，缺省使用全局路网
+    :param network: 可选的配送网络对象，缺省使用全局配送网络
     :return: 站点到达时刻、里程与违约情况
     """
     network = network or get_network()

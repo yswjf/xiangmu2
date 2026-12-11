@@ -176,7 +176,7 @@ def generate_orders(rng: random.Random, road: dict, count: int) -> list[dict]:
     """生成订单（含口语化 raw_text）。
 
     :param rng: 随机数发生器
-    :param road: 路网
+    :param road: 配送网络
     :param count: 订单数量
     :return: 订单列表
     """
@@ -225,7 +225,7 @@ def generate_couriers(rng: random.Random, road: dict, count: int) -> list[dict]:
     """生成配送员。
 
     :param rng: 随机数发生器
-    :param road: 路网
+    :param road: 配送网络
     :param count: 配送员数量
     :return: 配送员列表
     """
@@ -258,7 +258,7 @@ def data_path(name: str) -> Path:
 def load_network_dict(path: str | Path | None = None) -> dict:
     """读取配送网络字典。
 
-    :param path: 路网文件路径
+    :param path: 配送网络文件路径
     :return: 配送网络字典
     """
     target = Path(path) if path else data_path("road_network.json")
@@ -355,7 +355,7 @@ def build_scenario(scenario: dict, network: RoadNetwork | None = None) -> Scenar
     """按场景定义生成数据（固定种子，可复现）。
 
     :param scenario: 场景定义
-    :param network: 可选的配送网络对象，缺省读取路网文件
+    :param network: 可选的配送网络对象，缺省读取配送网络文件
     :return: 场景数据
     """
     config = scenario.get("config") or {}

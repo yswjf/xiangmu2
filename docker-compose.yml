@@ -35,7 +35,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-qwen-plus}
       LLM_MOCK_ENABLED: ${LLM_MOCK_ENABLED:-false}
       # 数据与报告目录（容器内路径）
-      # DATA_DIR 放镜像内置的种子数据（路网/订单/场景/历史案例），
+      # DATA_DIR 放镜像内置的种子数据（配送网络/订单/场景/历史案例），
       # 运行时的 SQLite 与报告单独挂卷，避免卷遮住镜像里的种子文件
       DATA_DIR: /app/data
       REPORTS_DIR: /app/reports

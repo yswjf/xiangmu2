@@ -16,7 +16,7 @@ from app.tools.vrp import (
     two_opt,
 )
 
-#: 用于精确断言的小路网：A-B-C-D
+#: 用于精确断言的小配送网络：A-B-C-D
 SMALL_GRAPH = {
     "nodes": [
         {"id": "A", "name": "甲仓", "x": 0, "y": 0},
@@ -33,7 +33,7 @@ SMALL_GRAPH = {
 }
 
 
-# ---------- 路网与最短路 ----------
+# ---------- 配送网络与最短路 ----------
 
 
 def test_shortest_path_prefers_cheaper_multi_hop_route():
@@ -407,7 +407,7 @@ def test_solver_respects_pickup_before_delivery():
 
 
 def test_solver_respects_precedence_on_random_instances():
-    """在真实路网与真实场景上，所有订单都必须先出库揽收后派送。"""
+    """在真实配送网络与真实场景上，所有订单都必须先出库揽收后派送。"""
     from app.services.scenario import SCENARIOS, build_scenario
     from app.tools.dispatch import assign_orders
     from app.tools.graph import get_network

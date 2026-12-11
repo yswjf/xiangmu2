@@ -421,7 +421,7 @@ def check_reassign(params: VrpReassignParams, network=None) -> dict:
     """改派可行性校验工具。
 
     :param params: 改派参数
-    :param network: 可选的配送网络对象，缺省使用全局路网
+    :param network: 可选的配送网络对象，缺省使用全局配送网络
     :return: 可行性与违规原因
     """
     network = network or get_network()

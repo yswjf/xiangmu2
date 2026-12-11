@@ -1,4 +1,4 @@
-"""路网图与 Dijkstra 最短路（确定性，无大模型参与）。
+"""配送网络图与 Dijkstra 最短路（确定性，无大模型参与）。
 
 边权即里程（km）。全对最短路矩阵按需预计算并缓存，供路径与 ETA 工具复用。
 """
@@ -32,7 +32,7 @@ class RoadNetwork:
     """无向带权配送网络。"""
 
     def __init__(self, data: dict) -> None:
-        """从字典构造路网。
+        """从字典构造配送网络。
 
         :param data: ``{"nodes": [...], "edges": [...]}`` 结构
         """
@@ -172,9 +172,9 @@ _NETWORK: RoadNetwork | None = None
 
 
 def load_network(path: str | Path | None = None) -> RoadNetwork:
-    """从 JSON 文件加载路网。
+    """从 JSON 文件加载配送网络。
 
-    :param path: 路网文件路径，缺省取 ``data/road_network.json``
+    :param path: 配送网络文件路径，缺省取 ``data/road_network.json``
     :return: 配送网络对象
     """
     target = Path(path) if path else Path(settings.data_dir) / "road_network.json"
@@ -183,9 +183,9 @@ def load_network(path: str | Path | None = None) -> RoadNetwork:
 
 
 def get_network(path: str | Path | None = None) -> RoadNetwork:
-    """获取进程内路网单例。
+    """获取进程内配送网络单例。
 
-    :param path: 路网文件路径
+    :param path: 配送网络文件路径
     :return: 配送网络对象
     """
     global _NETWORK
@@ -196,7 +196,7 @@ def get_network(path: str | Path | None = None) -> RoadNetwork:
 
 
 def reset_network() -> None:
-    """清空路网缓存（测试用）。"""
+    """清空配送网络缓存（测试用）。"""
     global _NETWORK
     _NETWORK = None
 

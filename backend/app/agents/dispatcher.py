@@ -69,7 +69,7 @@ class DispatcherAgent(Agent):
 
         :param assignments: 分派方案
         :param couriers: 配送员池
-        :param network: 路网
+        :param network: 配送网络
         :return: (载重违规, 时间窗违规)
         """
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
