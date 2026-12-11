@@ -25,7 +25,7 @@ class ReporterAgent(Agent):
         :return: 执行结果
         """
         orders = self.ctx.read("orders") or []
-        vehicles = self.ctx.read("vehicles") or []
+        couriers = self.ctx.read("couriers") or []
         estimates = self.ctx.read("estimates") or []
         routes = self.ctx.read("routes") or []
         anomalies = self.ctx.read("anomalies") or []
@@ -34,14 +34,14 @@ class ReporterAgent(Agent):
         dispatch_summary = self.ctx.read("dispatch_summary") or {}
 
         total = next(
-            (item for item in estimates if str(item.get("vehicle_id")) == "TOTAL"), {}
+            (item for item in estimates if str(item.get("courier_id")) == "TOTAL"), {}
         )
         cost = total.get("cost") or {}
         overview = {
             "order_count": len(orders),
             "assigned_count": int(dispatch_summary.get("assigned_count", len(orders)) or 0),
             "unassigned_count": int(dispatch_summary.get("unassigned_count", 0) or 0),
-            "vehicle_count": len(vehicles),
+            "courier_count": len(couriers),
             "route_count": len(routes),
             "total_distance_km": float(total.get("total_distance_km", 0.0) or 0.0),
             "total_duration_h": float(total.get("total_duration_h", 0.0) or 0.0),
@@ -64,7 +64,7 @@ class ReporterAgent(Agent):
             "overview": overview,
             "routes": [
                 {
-                    "vehicle_id": route.get("vehicle_id", ""),
+                    "courier_id": route.get("courier_id", ""),
                     "order_count": len(route.get("order_ids", [])),
                     "total_distance": float(route.get("total_distance", 0.0) or 0.0),
                     "ordered_nodes": route.get("ordered_nodes", []),
@@ -108,7 +108,7 @@ class ReporterAgent(Agent):
         """
         template = (
             f"本次调度共安排 {overview['assigned_count']} 条订单，未分配 {overview['unassigned_count']} 条，"
-            f"由 {overview['vehicle_count']} 台车执行，"
+            f"由 {overview['courier_count']} 台车执行，"
             f"总里程 {overview['total_distance_km']} 公里，总工时 {overview['total_duration_h']} 小时，"
             f"成本 {overview['total_cost']} 元；"
             f"识别异常 {overview['anomaly_count']} 条，生成处置动作 {overview['action_count']} 条，"

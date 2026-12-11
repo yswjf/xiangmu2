@@ -139,7 +139,7 @@ class RunManager:
                 "llm_mock": context.llm_mock,
                 "nodes": list(scenario.nodes().values()),
                 "order_count": len(scenario.orders),
-                "vehicle_count": len(scenario.vehicles),
+                "courier_count": len(scenario.couriers),
             }
         )
 

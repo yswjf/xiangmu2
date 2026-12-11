@@ -128,7 +128,7 @@ def test_eta_accumulates_distance_speed_and_service_time():
     ]
     result = estimate_route(
         EtaEstimateParams(
-            vehicle_id="V01",
+            courier_id="C01",
             speed_kmh=30.0,
             start_node="A",
             stops=stops,
@@ -151,7 +151,7 @@ def test_eta_flags_late_delivery():
     ]
     result = estimate_route(
         EtaEstimateParams(
-            vehicle_id="V01",
+            courier_id="C01",
             speed_kmh=30.0,
             start_node="A",
             stops=stops,
@@ -213,8 +213,8 @@ def test_check_window_buffer_absorbs_small_delay():
 
 
 def test_extract_numbers_ignores_identifiers_dates_and_times():
-    text = "车辆 V03 从 N12 出发，2026-12-04 09:30 送达，载重 750 公斤。"
-    numbers = validators.extract_numbers(text, ["V03", "N12"])
+    text = "车辆 C03 从 N12 出发，2026-12-04 09:30 送达，载重 750 公斤。"
+    numbers = validators.extract_numbers(text, ["C03", "N12"])
     assert numbers == [750.0]
 
 
@@ -241,14 +241,14 @@ def test_grounding_check_rejects_near_miss_value():
 
 
 def test_check_identifiers_flags_fake_ids():
-    result = validators.check_identifiers("由 V99 负责 N88 的订单", ["V01", "N12"])
+    result = validators.check_identifiers("由 C99 负责 N88 的订单", ["C01", "N12"])
     assert result["ok"] is False
-    assert "V99" in result["unknown_identifiers"]
+    assert "C99" in result["unknown_identifiers"]
     assert "N88" in result["unknown_identifiers"]
 
 
 def test_check_identifiers_accepts_real_ids():
-    result = validators.check_identifiers("由 V01 前往 N12", ["V01", "N12"])
+    result = validators.check_identifiers("由 V01 前往 N12", ["C01", "N12"])
     assert result["ok"] is True
 
 
@@ -257,35 +257,35 @@ def test_check_identifiers_accepts_real_ids():
 
 def test_rules_detect_overload():
     events = rules_tool.check_rules(
-        {"id": "V01", "capacity_kg": 1000.0, "load_kg": 1300.0}, {}, {}
+        {"id": "C01", "capacity_kg": 1000.0, "load_kg": 1300.0}, {}, {}
     )
     assert any(event["type"] == "overload" for event in events)
 
 
 def test_rules_detect_capacity_surge():
     events = rules_tool.check_rules(
-        {"id": "V01", "capacity_kg": 1000.0, "load_kg": 950.0}, {}, {}
+        {"id": "C01", "capacity_kg": 1000.0, "load_kg": 950.0}, {}, {}
     )
     types = [event["type"] for event in events]
-    assert "capacity_surge" in types
+    assert "warehouse_surge" in types
     assert "overload" not in types
 
 
 def test_rules_detect_delay_from_estimate():
     estimate = {"max_late_min": 45.0, "late_stops": [{"order_id": "O1", "late_min": 45.0}]}
-    events = rules_tool.check_rules({"id": "V01", "capacity_kg": 1000.0, "load_kg": 100.0}, {}, estimate)
-    delay = next(event for event in events if event["type"] == "delay")
+    events = rules_tool.check_rules({"id": "C01", "capacity_kg": 1000.0, "load_kg": 100.0}, {}, estimate)
+    delay = next(event for event in events if event["type"] == "delivery_delay")
     assert delay["severity"] == "medium"
 
 
 def test_rules_include_injected_event():
     events = rules_tool.check_rules(
-        {"id": "V02", "capacity_kg": 1000.0, "load_kg": 100.0},
+        {"id": "C02", "capacity_kg": 1000.0, "load_kg": 100.0},
         {"order_ids": ["O1"]},
         {},
-        {"type": "vehicle_breakdown", "target": "V02", "params": {}},
+        {"type": "courier_breakdown", "target": "C02", "params": {}},
     )
-    breakdown = next(event for event in events if event["type"] == "vehicle_breakdown")
+    breakdown = next(event for event in events if event["type"] == "courier_breakdown")
     assert breakdown["severity"] == "high"
     assert breakdown["details"]["injected"] is True
 
@@ -310,7 +310,7 @@ def test_tool_registry_whitelist_and_validation():
     assert "参数校验失败" in invalid.error
 
     good = TOOL_REGISTRY.call(
-        "validators.check_capacity", CapacityParams(vehicle_id="V01", capacity_kg=1000, load_kg=900).model_dump()
+        "validators.check_capacity", CapacityParams(courier_id="C01", capacity_kg=1000, load_kg=900).model_dump()
     )
     assert good.ok is True
     assert good.value["ok"] is True
@@ -359,12 +359,12 @@ def test_case_search_tool_returns_ranked_similar_cases():
     from app.harness.tool_registry import TOOL_REGISTRY
 
     result = TOOL_REGISTRY.call(
-        "case.search", {"query": "车辆半路抛锚", "anomaly_type": "vehicle_breakdown", "limit": 3}
+        "case.search", {"query": "车辆半路抛锚", "anomaly_type": "courier_breakdown", "limit": 3}
     )
     assert result.ok is True
     cases = result.value["cases"]
     assert cases
-    assert all(item["anomaly_type"] == "vehicle_breakdown" for item in cases)
+    assert all(item["anomaly_type"] == "courier_breakdown" for item in cases)
     scores = [item["score"] for item in cases]
     assert scores == sorted(scores, reverse=True)
 
@@ -417,13 +417,13 @@ def test_solver_respects_precedence_on_random_instances():
     checked = 0
     for definition in SCENARIOS:
         scenario = build_scenario(definition)
-        result = assign_orders(scenario.orders, scenario.vehicles, network)
+        result = assign_orders(scenario.orders, scenario.couriers, network)
         orders = {str(item["id"]): item for item in scenario.orders}
         for assignment in result["assignments"]:
-            vehicles = [
-                item for item in scenario.vehicles if item["id"] == assignment["vehicle_id"]
+            couriers = [
+                item for item in scenario.couriers if item["id"] == assignment["courier_id"]
             ]
-            if not vehicles:
+            if not couriers:
                 continue
             slots: list[str] = []
             precedence: dict[str, str] = {}
@@ -436,7 +436,7 @@ def test_solver_respects_precedence_on_random_instances():
             if not slots:
                 continue
             sequence = solver.solve(
-                vehicles[0]["start_node"], slots, network.distance, precedence
+                couriers[0]["start_node"], slots, network.distance, precedence
             )
             for order_id in assignment["order_ids"]:
                 pickup = f"{order_id}:P"

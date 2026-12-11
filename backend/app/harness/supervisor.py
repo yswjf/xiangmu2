@@ -176,7 +176,7 @@ class Supervisor:
             "scenario_loader",
         )
         self.ctx.write("nodes", scenario.nodes(), "scenario_loader")
-        self.ctx.write("vehicles", scenario.vehicles, "scenario_loader")
+        self.ctx.write("couriers", scenario.couriers, "scenario_loader")
         self.ctx.write("anomaly_plan", scenario.anomaly or {}, "scenario_loader")
         self.step_count += 1
         self.ctx.tracer.step(
@@ -184,7 +184,7 @@ class Supervisor:
             action="load_scenario",
             state="INIT",
             output_summary=(
-                f"装载订单 {len(scenario.orders)} 条、车辆 {len(scenario.vehicles)} 辆"
+                f"装载订单 {len(scenario.orders)} 条、车辆 {len(scenario.couriers)} 辆"
                 + (f"，注入异常 {scenario.anomaly.get('type')}" if scenario.anomaly else "")
             ),
             latency_ms=0,
@@ -246,7 +246,7 @@ class Supervisor:
                 {
                     "routes": [
                         {
-                            "vehicle_id": route.get("vehicle_id", ""),
+                            "courier_id": route.get("courier_id", ""),
                             "start_node": route.get("start_node", ""),
                             "ordered_nodes": route.get("ordered_nodes", []),
                             "total_distance": route.get("total_distance", 0.0),
@@ -290,13 +290,13 @@ class Supervisor:
         if name == "order_parser":
             return f"待解析订单 {len(self.ctx.read('orders_raw') or [])} 条"
         if name == "dispatcher":
-            return f"订单 {len(self.ctx.read('orders') or [])} 条，车辆 {len(self.ctx.read('vehicles') or [])} 辆"
+            return f"订单 {len(self.ctx.read('orders') or [])} 条，车辆 {len(self.ctx.read('couriers') or [])} 辆"
         if name == "router":
             return f"分派方案 {len(self.ctx.read('assignments') or [])} 条"
         if name == "eta_estimator":
             return f"路线 {len(self.ctx.read('routes') or [])} 条"
         if name == "anomaly_detector":
-            return f"路线 {len(self.ctx.read('routes') or [])} 条，车辆 {len(self.ctx.read('vehicles') or [])} 辆"
+            return f"路线 {len(self.ctx.read('routes') or [])} 条，车辆 {len(self.ctx.read('couriers') or [])} 辆"
         if name == "resolver":
             return f"异常 {len(self.ctx.read('anomalies') or [])} 条"
         if name == "reporter":
@@ -349,7 +349,7 @@ class Supervisor:
         assignments = self.ctx.read("assignments") or []
         return json.dumps(
             [
-                {"vehicle_id": item.get("vehicle_id"), "order_ids": item.get("order_ids", [])}
+                {"courier_id": item.get("courier_id"), "order_ids": item.get("order_ids", [])}
                 for item in assignments
             ],
             sort_keys=True,
@@ -478,16 +478,16 @@ class Supervisor:
             return
         assignments = self.ctx.read("assignments") or []
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
-        source = str(params.get("from_vehicle", ""))
+        source = str(params.get("from_courier", ""))
         moves = [
-            {"to_vehicle": str(move.get("to_vehicle", "")), "order_ids": [str(x) for x in (move.get("order_ids") or [])]}
+            {"to_courier": str(move.get("to_courier", "")), "order_ids": [str(x) for x in (move.get("order_ids") or [])]}
             for move in (params.get("moves") or [])
-            if move.get("to_vehicle")
+            if move.get("to_courier")
         ]
         if not moves:
             moves = [
                 {
-                    "to_vehicle": str(params.get("to_vehicle", "")),
+                    "to_courier": str(params.get("to_courier", "")),
                     "order_ids": [str(item) for item in (params.get("order_ids") or [])],
                 }
             ]
@@ -496,12 +496,12 @@ class Supervisor:
             return
         updated: list[dict] = []
         for item in assignments:
-            vehicle_id = str(item.get("vehicle_id", ""))
+            courier_id = str(item.get("courier_id", ""))
             new_item = dict(item)
-            if vehicle_id == source:
+            if courier_id == source:
                 new_item["order_ids"] = [o for o in item.get("order_ids", []) if str(o) not in moving]
             for move in moves:
-                if vehicle_id == move["to_vehicle"]:
+                if courier_id == move["to_courier"]:
                     new_item["order_ids"] = list(item.get("order_ids", [])) + move["order_ids"]
             new_item["load_kg"] = round(
                 sum(
@@ -516,7 +516,7 @@ class Supervisor:
             "已应用处置动作 %s：%s -> %s，转移 %s 条订单",
             action_type,
             source,
-            "、".join(move["to_vehicle"] for move in moves),
+            "、".join(move["to_courier"] for move in moves),
             len(moving),
         )
 
@@ -530,7 +530,7 @@ class Supervisor:
         """
         try:
             from app.core.db import session_factory
-            from app.models import AnomalyEvent, Order, ResolutionAction, Route, Vehicle
+            from app.models import AnomalyEvent, Order, ResolutionAction, Route, Courier
 
             run_id = self.ctx.run_id
             with session_factory() as session:
@@ -542,7 +542,7 @@ class Supervisor:
                                 id=f"{run_id}-{item.get('id')}",
                                 run_id=run_id,
                                 customer=str(item.get("customer", "")),
-                                pickup_node=str(item.get("pickup_node", "")),
+                                fulfillment_node=str(item.get("fulfillment_node", "")),
                                 delivery_node=str(item.get("delivery_node", "")),
                                 weight_kg=float(item.get("weight_kg", 0.0) or 0.0),
                                 tw_start=float(item.get("tw_start", 0.0) or 0.0),
@@ -550,23 +550,23 @@ class Supervisor:
                                 priority=str(item.get("priority", "normal")),
                                 raw_text=str(item.get("raw_text", "")),
                                 parse_source=str(item.get("parse_source", "rule")),
-                                status="assigned" if item.get("vehicle_id") else "parsed",
+                                status="assigned" if item.get("courier_id") else "parsed",
                             )
                         )
                 elif name == "dispatcher":
-                    session.query(Vehicle).filter(Vehicle.run_id == run_id).delete(synchronize_session=False)
-                    for vehicle in self.ctx.read("vehicles") or []:
+                    session.query(Courier).filter(Courier.run_id == run_id).delete(synchronize_session=False)
+                    for courier in self.ctx.read("couriers") or []:
                         session.add(
-                            Vehicle(
-                                id=f"{run_id}-{vehicle.get('id')}",
+                            Courier(
+                                id=f"{run_id}-{courier.get('id')}",
                                 run_id=run_id,
-                                capacity_kg=float(vehicle.get("capacity_kg", 0.0) or 0.0),
-                                speed_kmh=float(vehicle.get("speed_kmh", 0.0) or 0.0),
-                                start_node=str(vehicle.get("start_node", "")),
-                                driver=str(vehicle.get("driver", "")),
+                                capacity_kg=float(courier.get("capacity_kg", 0.0) or 0.0),
+                                speed_kmh=float(courier.get("speed_kmh", 0.0) or 0.0),
+                                start_node=str(courier.get("start_node", "")),
+                                courier_name=str(courier.get("courier_name", "")),
                                 status="assigned"
                                 if any(
-                                    str(a.get("vehicle_id")) == str(vehicle.get("id"))
+                                    str(a.get("courier_id")) == str(courier.get("id"))
                                     for a in result.writes.get("assignments", [])
                                 )
                                 else "idle",
@@ -579,7 +579,7 @@ class Supervisor:
                             Route(
                                 id=uuid.uuid4().hex,
                                 run_id=run_id,
-                                vehicle_id=str(item.get("vehicle_id", "")),
+                                courier_id=str(item.get("courier_id", "")),
                                 ordered_nodes=list(item.get("ordered_nodes", [])),
                                 stops=list(item.get("stops", [])),
                                 total_distance=float(item.get("total_distance", 0.0) or 0.0),
@@ -590,11 +590,11 @@ class Supervisor:
                         )
                 elif name == "eta_estimator":
                     estimates = {
-                        str(item.get("vehicle_id")): item
+                        str(item.get("courier_id")): item
                         for item in result.writes.get("estimates", [])
                     }
                     for row in session.query(Route).filter(Route.run_id == run_id).all():
-                        estimate = estimates.get(str(row.vehicle_id), {})
+                        estimate = estimates.get(str(row.courier_id), {})
                         row.total_distance = float(estimate.get("total_distance_km", 0.0) or 0.0)
                         row.total_duration = float(estimate.get("total_duration_h", 0.0) or 0.0)
                         row.cost = float((estimate.get("cost") or {}).get("total", 0.0) or 0.0)

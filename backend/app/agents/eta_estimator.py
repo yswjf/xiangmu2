@@ -29,16 +29,16 @@ class EtaEstimatorAgent(Agent):
         :return: 执行结果
         """
         routes = self.ctx.read("routes") or []
-        vehicles = {str(item.get("id")): item for item in (self.ctx.read("vehicles") or [])}
+        couriers = {str(item.get("id")): item for item in (self.ctx.read("couriers") or [])}
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
         anomalies = self.ctx.read("anomalies") or []
 
         # 异常按目标车辆归集，用于计算该车的异常罚金
-        anomalies_by_vehicle: dict[str, int] = {}
+        anomalies_by_courier: dict[str, int] = {}
         for anomaly in anomalies:
             target = str(anomaly.get("target_id", "") or "")
             if target:
-                anomalies_by_vehicle[target] = anomalies_by_vehicle.get(target, 0) + 1
+                anomalies_by_courier[target] = anomalies_by_courier.get(target, 0) + 1
 
         estimates: list[dict] = []
         total_distance = 0.0
@@ -48,9 +48,9 @@ class EtaEstimatorAgent(Agent):
         labor_cost = 0.0
         late_count = 0
         for route in routes:
-            vehicle_id = str(route.get("vehicle_id", ""))
-            vehicle = vehicles.get(vehicle_id, {})
-            speed = float(vehicle.get("speed_kmh", 30.0) or 30.0)
+            courier_id = str(route.get("courier_id", ""))
+            courier = couriers.get(courier_id, {})
+            speed = float(courier.get("speed_kmh", 30.0) or 30.0)
             stops = [
                 {
                     "node": str(stop.get("node", "")),
@@ -65,7 +65,7 @@ class EtaEstimatorAgent(Agent):
             eta_result = self.ctx.call_tool(
                 "eta.estimate",
                 {
-                    "vehicle_id": vehicle_id,
+                    "courier_id": courier_id,
                     "speed_kmh": speed,
                     "start_node": str(route.get("start_node", "")),
                     "stops": stops,
@@ -73,14 +73,14 @@ class EtaEstimatorAgent(Agent):
                 },
             )
             if not eta_result.ok:
-                logger.warning("ETA 计算失败 %s: %s", vehicle_id, eta_result.error)
+                logger.warning("ETA 计算失败 %s: %s", courier_id, eta_result.error)
                 continue
             estimate = eta_result.value
             load = sum(
                 float(orders.get(str(order_id), {}).get("weight_kg", 0.0) or 0.0)
                 for order_id in route.get("order_ids", [])
             )
-            anomaly_count = anomalies_by_vehicle.get(vehicle_id, 0)
+            anomaly_count = anomalies_by_courier.get(courier_id, 0)
             cost_result = self.ctx.call_tool(
                 "cost.calc",
                 {
@@ -93,7 +93,7 @@ class EtaEstimatorAgent(Agent):
             cost = cost_result.value if cost_result.ok else {}
             estimates.append(
                 {
-                    "vehicle_id": vehicle_id,
+                    "courier_id": courier_id,
                     "total_distance_km": float(estimate.get("total_distance_km", 0.0)),
                     "total_duration_h": float(estimate.get("total_duration_h", 0.0)),
                     "finish_hour": float(estimate.get("finish_hour", 0.0)),
@@ -114,7 +114,7 @@ class EtaEstimatorAgent(Agent):
 
         estimates.append(
             {
-                "vehicle_id": "TOTAL",
+                "courier_id": "TOTAL",
                 "total_distance_km": round(total_distance, 2),
                 "total_duration_h": round(total_duration, 3),
                 "load_kg": round(sum(item["load_kg"] for item in estimates), 1),

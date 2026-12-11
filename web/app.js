@@ -64,7 +64,7 @@ async function init() {
     for (const item of scenarios) {
       const option = document.createElement("option");
       option.value = item.id;
-      option.textContent = `${item.id} ${item.name}（${item.kind === "normal" ? "正常" : "异常"}，${item.order_count} 单 / ${item.vehicle_count} 车）`;
+      option.textContent = `${item.id} ${item.name}（${item.kind === "normal" ? "正常" : "异常"}，${item.order_count} 单 / ${item.courier_count} 车）`;
       select.appendChild(option);
     }
     const anomaly = scenarios.find((item) => item.anomaly);
@@ -140,7 +140,7 @@ function handleEvent(event) {
       state.nodes = new Map((event.nodes || []).map((node) => [node.id, node]));
       state.routes = [];
       drawMap();
-      el("mapHint").textContent = `已装载订单 ${event.order_count} 条、车辆 ${event.vehicle_count} 辆，等待路径规划…`;
+      el("mapHint").textContent = `已装载订单 ${event.order_count} 条、车辆 ${event.courier_count} 辆，等待路径规划…`;
       break;
     case "trace":
       addStep(event);
@@ -291,7 +291,7 @@ async function showResult(event) {
       `Agent 步数：${detail.steps}`,
       `重规划：${detail.replans}`,
       `订单：${overview.assigned_count ?? "-"} / ${overview.order_count ?? "-"} 条`,
-      `车辆：${overview.vehicle_count ?? "-"} 台`,
+      `车辆：${overview.courier_count ?? "-"} 台`,
       `里程：${overview.total_distance_km ?? "-"} 公里`,
       `成本：${overview.total_cost ?? "-"} 元`,
       `异常：${overview.anomaly_count ?? "-"} 条`,
@@ -437,7 +437,7 @@ function drawMap() {
       fill: color,
       "font-size": 3,
     });
-    tag.textContent = route.vehicle_id;
+    tag.textContent = route.courier_id;
     svg.appendChild(tag);
   });
 
@@ -445,7 +445,7 @@ function drawMap() {
   legend.innerHTML = state.routes
     .map((route, index) => {
       const color = state.colors[index % state.colors.length];
-      return `<span><i style="background:${color}"></i>${escapeHtml(route.vehicle_id)}（${route.total_distance || 0} km）</span>`;
+      return `<span><i style="background:${color}"></i>${escapeHtml(route.courier_id)}（${route.total_distance || 0} km）</span>`;
     })
     .join("");
   el("mapHint").textContent = state.routes.length

@@ -26,18 +26,18 @@ class DispatcherAgent(Agent):
         :return: 执行结果
         """
         orders = self.ctx.read("orders") or []
-        vehicles = self.ctx.read("vehicles") or []
+        couriers = self.ctx.read("couriers") or []
         network = get_network()
 
-        result = assign_orders(orders, vehicles, network)
+        result = assign_orders(orders, couriers, network)
         assignments = result["assignments"]
         unassigned = result["unassigned"]
 
-        capacity_violations, window_violations = self._validate(assignments, vehicles, network)
+        capacity_violations, window_violations = self._validate(assignments, couriers, network)
         dispatch_summary = {
             "assigned_count": sum(len(item["order_ids"]) for item in assignments),
             "unassigned_count": len(unassigned),
-            "vehicle_count": len(assignments),
+            "courier_count": len(assignments),
         }
         rationale = self._explain(assignments, unassigned)
         payload = {
@@ -49,7 +49,7 @@ class DispatcherAgent(Agent):
         }
         summary = (
             f"分派 {dispatch_summary['assigned_count']} 条订单到 "
-            f"{dispatch_summary['vehicle_count']} 台车，未分配 {dispatch_summary['unassigned_count']} 条"
+            f"{dispatch_summary['courier_count']} 台车，未分配 {dispatch_summary['unassigned_count']} 条"
         )
         return AgentResult(
             agent=self.name,
@@ -64,17 +64,17 @@ class DispatcherAgent(Agent):
 
     # ---------- 内部 ----------
 
-    def _validate(self, assignments: list[dict], vehicles: list[dict], network):
+    def _validate(self, assignments: list[dict], couriers: list[dict], network):
         """用确定性校验器复核载重与时间窗。
 
         :param assignments: 分派方案
-        :param vehicles: 车辆池
+        :param couriers: 车辆池
         :param network: 路网
         :return: (载重违规, 时间窗违规)
         """
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
         return validate_assignments(
-            assignments, vehicles, orders, network, self.ctx.call_tool
+            assignments, couriers, orders, network, self.ctx.call_tool
         )
 
     def _explain(self, assignments: list[dict], unassigned: list[dict]) -> str:
@@ -91,7 +91,7 @@ class DispatcherAgent(Agent):
         )
         if self.ctx.llm_mock:
             return template
-        lines = [f"- {item['vehicle_id']}：{item['reason']}" for item in assignments[:8]]
+        lines = [f"- {item['courier_id']}：{item['reason']}" for item in assignments[:8]]
         text = self.ctx.llm_text(
             [
                 {"role": "system", "content": SYSTEM_PROMPT},

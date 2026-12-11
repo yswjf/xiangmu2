@@ -432,7 +432,7 @@ def check_reassign(params: VrpReassignParams, network=None) -> dict:
     for order in orders:
         stops.append(
             StopSpec(
-                node=order.get("pickup_node", ""),
+                node=order.get("fulfillment_node", ""),
                 order_id=order.get("id", ""),
                 kind="pickup",
                 tw_end=0.0,
@@ -452,7 +452,7 @@ def check_reassign(params: VrpReassignParams, network=None) -> dict:
 
     estimate = estimate_route(
         EtaEstimateParams(
-            vehicle_id=params.vehicle_id,
+            courier_id=params.courier_id,
             speed_kmh=params.speed_kmh or 30.0,
             start_node=params.start_node,
             stops=stops,
@@ -463,14 +463,14 @@ def check_reassign(params: VrpReassignParams, network=None) -> dict:
 
     violations: list[str] = []
     if load > params.capacity_kg:
-        violations.append(f"装载 {load:.0f}kg 超过车辆 {params.vehicle_id} 额定载重 {params.capacity_kg:.0f}kg")
+        violations.append(f"装载 {load:.0f}kg 超过车辆 {params.courier_id} 额定载重 {params.capacity_kg:.0f}kg")
     late = estimate.get("late_stops") or []
     for item in late:
         violations.append(
             f"订单 {item.get('order_id')} 预计 {item.get('arrival_text')} 到达，超出时间窗 {item.get('late_min')} 分钟"
         )
     return {
-        "vehicle_id": params.vehicle_id,
+        "courier_id": params.courier_id,
         "feasible": not violations,
         "load_kg": round(load, 1),
         "capacity_kg": params.capacity_kg,

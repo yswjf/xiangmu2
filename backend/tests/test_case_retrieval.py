@@ -11,11 +11,11 @@ from app.services.case_library import CaseLibrary, load_cases
 
 #: 异常类型 -> 期望召回的案例 id（黄金答案）
 GOLDEN_QUERIES: dict[str, str] = {
-    "delay": "HC-001",
-    "vehicle_breakdown": "HC-004",
+    "delivery_delay": "HC-001",
+    "courier_breakdown": "HC-004",
     "overload": "HC-007",
-    "capacity_surge": "HC-009",
-    "insert_order": "HC-011",
+    "warehouse_surge": "HC-009",
+    "rush_order": "HC-011",
 }
 
 
@@ -46,9 +46,9 @@ def test_english_enum_query_is_not_used():
     英文枚举与中文语料的 n-gram 几乎不重合，相似度趋近 0。
     """
     library = _library()
-    label = ANOMALY_LABELS["vehicle_breakdown"]
-    chinese = library.search(label, "vehicle_breakdown", 3)
-    english = library.search("vehicle_breakdown", "vehicle_breakdown", 3)
+    label = ANOMALY_LABELS["courier_breakdown"]
+    chinese = library.search(label, "courier_breakdown", 3)
+    english = library.search("courier_breakdown", "courier_breakdown", 3)
     assert chinese, "中文查询应当有结果"
     # 中文查询的相关性应当明显好于英文枚举
     assert max(item["score"] for item in chinese) > max(
@@ -59,15 +59,15 @@ def test_english_enum_query_is_not_used():
 def test_search_respects_anomaly_type_filter():
     """按异常类型过滤后，结果不应混入其它类型。"""
     library = _library()
-    results = library.search("配送车辆临时故障", "vehicle_breakdown", 5)
+    results = library.search("配送车辆临时故障", "courier_breakdown", 5)
     assert results
     for item in results:
-        assert item["anomaly_type"] == "vehicle_breakdown"
+        assert item["anomaly_type"] == "courier_breakdown"
 
 
 def test_search_returns_scores_in_descending_order():
     """结果按相似度降序返回。"""
     library = _library()
-    results = library.search("配送车辆延误", "delay", 5)
+    results = library.search("配送车辆延误", "delivery_delay", 5)
     scores = [item["score"] for item in results]
     assert scores == sorted(scores, reverse=True)

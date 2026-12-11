@@ -19,15 +19,22 @@ NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?")
 DATE_RE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}")
 TIME_RE = re.compile(r"\d{1,2}:\d{2}")
 
-#: 标识符模式（车辆 / 节点 / 订单）
-IDENTIFIER_RE = re.compile(r"\b(?:N\d{2,3}|V\d{2,3}|ORD-\d{3,6})\b")
+#: 标识符模式（节点 / 配送员 / 订单）——全项目唯一来源，黑板与守卫共用
+IDENTIFIER_RE = re.compile(r"\b(?:N\d{2,3}|C\d{2,3}|SO-\d{3,6})\b")
+
+#: 地点后缀（用于拦截编造的节点名）。长后缀在前：Python 正则是"左最先匹配"，
+#: 同一位置按分支书写顺序命中而不是按最长命中，顺序写反会把"仓配中心"截成"城东仓"。
+PLACE_SUFFIXES: tuple[str, ...] = (
+    "仓配中心", "前置仓", "配送中心", "自提点", "驿站", "门店",
+    "花园", "家园", "公寓", "新村", "小区", "苑", "仓",
+)
 
 #: 疑似地点名（用于拦截编造的节点名）
-PLACE_RE = re.compile(r"[一-龥]{2,8}(?:仓|中转站|物流园|配送中心|货运站|货场)")
+PLACE_RE = re.compile(r"[一-龥]{2,8}(?:" + "|".join(PLACE_SUFFIXES) + ")")
 
 #: 通用词，不参与地点名校验
 GENERIC_PLACES: frozenset[str] = frozenset(
-    {"配送中心", "调度中心", "仓库", "货场", "物流园", "中转站", "配送仓"}
+    {"仓库", "仓配中心", "前置仓", "配送中心", "自提点", "驿站", "门店", "快递驿站"}
 )
 
 
@@ -87,7 +94,7 @@ def _number_tokens(text: str, identifiers: list[str] | None = None) -> list[tupl
     """抽取数值及其小数位数（先剔除标识符、日期与时刻）。
 
     :param text: 待解析文本
-    :param identifiers: 已知标识符，出现即整体剔除，避免把 ``V03`` 里的 03 当成数字
+    :param identifiers: 已知标识符，出现即整体剔除，避免把 ``C03`` 里的 03 当成数字
     :return: ``(数值, 小数位数)`` 列表
     """
     if not text:

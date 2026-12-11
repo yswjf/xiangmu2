@@ -8,12 +8,12 @@
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from app.core.logging import get_logger
+from app.tools.validators import IDENTIFIER_RE
 
 logger = get_logger(__name__)
 
@@ -34,7 +34,7 @@ class BlackboardConflict(BlackboardError):
 KEY_OWNERS: dict[str, tuple[str, ...]] = {
     "orders_raw": ("scenario_loader",),
     "nodes": ("scenario_loader",),
-    "vehicles": ("scenario_loader",),
+    "couriers": ("scenario_loader",),
     "anomaly_plan": ("scenario_loader", "supervisor"),
     "orders": ("order_parser",),
     "assignments": ("dispatcher", "supervisor"),
@@ -50,8 +50,7 @@ KEY_OWNERS: dict[str, tuple[str, ...]] = {
     "grounding": ("supervisor",),
 }
 
-#: 标识符模式，用于收集已知 ID
-IDENTIFIER_RE = re.compile(r"\b(?:N\d{2,3}|V\d{2,3}|ORD-\d{3,6})\b")
+#: 标识符模式，用于收集已知 ID（复用工具层的唯一定义，避免两处正则走样）
 
 
 @dataclass

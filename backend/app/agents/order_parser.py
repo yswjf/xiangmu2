@@ -40,7 +40,7 @@ class OrderParserAgent(Agent):
             merged = dict(rule_orders.get(order_id) or parser.parse_order_text(raw.get("raw_text", ""), nodes, order_id))
             candidate = llm_orders.get(order_id)
             if candidate and self._is_valid(candidate, nodes):
-                for field_name in ("customer", "pickup_node", "delivery_node", "priority"):
+                for field_name in ("customer", "fulfillment_node", "delivery_node", "priority"):
                     if candidate.get(field_name):
                         merged[field_name] = candidate[field_name]
                 if candidate.get("weight_kg"):
@@ -113,7 +113,7 @@ class OrderParserAgent(Agent):
         """
         if not candidate.get("weight_kg"):
             return False
-        pickup = str(candidate.get("pickup_node", ""))
+        pickup = str(candidate.get("fulfillment_node", ""))
         delivery = str(candidate.get("delivery_node", ""))
         if pickup not in nodes or delivery not in nodes:
             return False

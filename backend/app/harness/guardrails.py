@@ -19,7 +19,7 @@ HUMAN_REQUIRED_ACTIONS: frozenset[str] = frozenset({"reassign", "escalate"})
 
 #: 合法的异常类型
 VALID_ANOMALY_TYPES: frozenset[str] = frozenset(
-    {"delay", "vehicle_breakdown", "overload", "capacity_surge", "insert_order"}
+    {"delivery_delay", "courier_breakdown", "overload", "warehouse_surge", "rush_order"}
 )
 
 
@@ -52,27 +52,27 @@ class Guardrails:
 
     # ---------- 单项校验 ----------
 
-    def check_capacity(self, assignments: list[dict], vehicles: list[dict]) -> GuardrailResult:
+    def check_capacity(self, assignments: list[dict], couriers: list[dict]) -> GuardrailResult:
         """校验每辆车的装载不超过额定载重。
 
         :param assignments: 分派方案
-        :param vehicles: 车辆池
+        :param couriers: 车辆池
         :return: 校验结果
         """
-        capacity = {str(vehicle.get("id")): float(vehicle.get("capacity_kg", 0.0)) for vehicle in vehicles}
+        capacity = {str(courier.get("id")): float(courier.get("capacity_kg", 0.0)) for courier in couriers}
         violations: list[str] = []
         checked: list[str] = []
         for assignment in assignments:
-            vehicle_id = str(assignment.get("vehicle_id", ""))
+            courier_id = str(assignment.get("courier_id", ""))
             load = float(assignment.get("load_kg", 0.0))
-            limit = capacity.get(vehicle_id)
+            limit = capacity.get(courier_id)
             if limit is None:
-                violations.append(f"分派方案引用了不存在的车辆 {vehicle_id}")
+                violations.append(f"分派方案引用了不存在的车辆 {courier_id}")
                 continue
-            checked.append(vehicle_id)
+            checked.append(courier_id)
             result = validators.check_capacity(limit, load, self.capacity_buffer_kg)
             if not result["ok"]:
-                violations.append(f"车辆 {vehicle_id} {result['violation']}")
+                violations.append(f"车辆 {courier_id} {result['violation']}")
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 
     def check_window(self, routes: list[dict]) -> GuardrailResult:
@@ -84,13 +84,13 @@ class Guardrails:
         violations: list[str] = []
         checked: list[str] = []
         for route in routes:
-            vehicle_id = str(route.get("vehicle_id", ""))
+            courier_id = str(route.get("courier_id", ""))
             stops = route.get("stops") or []
             result = validators.check_window(stops, self.time_window_buffer_min)
-            checked.append(vehicle_id)
+            checked.append(courier_id)
             for violation in result["violations"]:
                 violations.append(
-                    f"车辆 {vehicle_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
+                    f"车辆 {courier_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
                 )
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 
@@ -106,8 +106,8 @@ class Guardrails:
         violations: list[str] = []
         checked: list[str] = []
         for route in routes:
-            vehicle_id = str(route.get("vehicle_id", ""))
-            checked.append(vehicle_id)
+            courier_id = str(route.get("courier_id", ""))
+            checked.append(courier_id)
             stops = route.get("stops") or []
             positions: dict[str, dict[str, int]] = {}
             for index, stop in enumerate(stops):
@@ -123,7 +123,7 @@ class Guardrails:
                     continue
                 if delivery < pickup:
                     violations.append(
-                        f"车辆 {vehicle_id} 订单 {order_id} 先送货后取货（违反先后约束）"
+                        f"车辆 {courier_id} 订单 {order_id} 先送货后取货（违反先后约束）"
                     )
         return GuardrailResult(ok=not violations, violations=violations, checked=checked)
 
@@ -136,7 +136,7 @@ class Guardrails:
         violations: list[str] = []
         for order in orders:
             order_id = str(order.get("id", ""))
-            for field_name in ("pickup_node", "delivery_node"):
+            for field_name in ("fulfillment_node", "delivery_node"):
                 if not order.get(field_name):
                     violations.append(f"订单 {order_id} 缺少 {field_name}")
             weight = float(order.get("weight_kg", 0.0) or 0.0)
@@ -230,7 +230,7 @@ class Guardrails:
             return self.check_orders(payload.get("orders") or [])
         if agent == "dispatcher":
             return self.check_capacity(
-                payload.get("assignments") or [], blackboard.read("vehicles") or []
+                payload.get("assignments") or [], blackboard.read("couriers") or []
             )
         if agent == "router":
             return self.check_precedence(payload.get("routes") or [])

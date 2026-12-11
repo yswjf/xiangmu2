@@ -1,7 +1,7 @@
 """异常规则引擎：阈值全部来自 ``config.py``，判定过程不涉及大模型。
 
-异常类型：delay（延误）、vehicle_breakdown（车辆故障）、overload（超载）、
-capacity_surge（爆仓）、insert_order（临时插单）。
+异常类型：delay（延误）、courier_breakdown（车辆故障）、overload（超载）、
+warehouse_surge（爆仓）、rush_order（临时插单）。
 """
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ logger = get_logger(__name__)
 
 #: 全部异常类型
 ANOMALY_TYPES: tuple[str, ...] = (
-    "delay",
-    "vehicle_breakdown",
+    "delivery_delay",
+    "courier_breakdown",
     "overload",
-    "capacity_surge",
-    "insert_order",
+    "warehouse_surge",
+    "rush_order",
 )
 
 
@@ -35,19 +35,19 @@ def _severity_by_late(late_min: float) -> str:
     return "low"
 
 
-def check_rules(vehicle: dict, route: dict, estimate: dict, injected: dict | None = None) -> list[dict]:
+def check_rules(courier: dict, route: dict, estimate: dict, injected: dict | None = None) -> list[dict]:
     """对照实时状态识别异常。
 
-    :param vehicle: 车辆信息（capacity_kg、load_kg 等）
+    :param courier: 车辆信息（capacity_kg、load_kg 等）
     :param route: 路线信息（order_ids 等）
     :param estimate: ETA 估算结果
     :param injected: 注入的异常（模拟真实故障/插单）
     :return: 异常事件列表
     """
     events: list[dict] = []
-    capacity = float(vehicle.get("capacity_kg", 0.0))
-    load = float(vehicle.get("load_kg", 0.0))
-    vehicle_id = vehicle.get("id", "")
+    capacity = float(courier.get("capacity_kg", 0.0))
+    load = float(courier.get("load_kg", 0.0))
+    courier_id = courier.get("id", "")
 
     if capacity > 0:
         ratio = load / capacity
@@ -55,7 +55,7 @@ def check_rules(vehicle: dict, route: dict, estimate: dict, injected: dict | Non
             events.append(
                 {
                     "type": "overload",
-                    "target_id": vehicle_id,
+                    "target_id": courier_id,
                     "severity": "high",
                     "details": {
                         "load_kg": round(load, 1),
@@ -68,8 +68,8 @@ def check_rules(vehicle: dict, route: dict, estimate: dict, injected: dict | Non
         elif ratio >= settings.surge_ratio:
             events.append(
                 {
-                    "type": "capacity_surge",
-                    "target_id": vehicle_id,
+                    "type": "warehouse_surge",
+                    "target_id": courier_id,
                     "severity": "medium",
                     "details": {
                         "load_kg": round(load, 1),
@@ -93,8 +93,8 @@ def check_rules(vehicle: dict, route: dict, estimate: dict, injected: dict | Non
         ]
         events.append(
             {
-                "type": "delay",
-                "target_id": vehicle_id,
+                "type": "delivery_delay",
+                "target_id": courier_id,
                 "severity": _severity_by_late(max_late),
                 "details": {
                     "max_late_min": max_late,
@@ -113,13 +113,13 @@ def check_rules(vehicle: dict, route: dict, estimate: dict, injected: dict | Non
         events.append(
             {
                 "type": injected_type,
-                "target_id": str(injected.get("target") or vehicle_id),
+                "target_id": str(injected.get("target") or courier_id),
                 "severity": severity,
                 "details": {
                     "injected": True,
                     "params": injected.get("params") or {},
                     "order_ids": route.get("order_ids", []),
-                    "vehicle_id": vehicle_id,
+                    "courier_id": courier_id,
                 },
             }
         )
@@ -133,11 +133,11 @@ def _default_severity(anomaly_type: str) -> str:
     :return: 严重程度
     """
     return {
-        "delay": "medium",
-        "vehicle_breakdown": "high",
+        "delivery_delay": "medium",
+        "courier_breakdown": "high",
         "overload": "high",
-        "capacity_surge": "medium",
-        "insert_order": "low",
+        "warehouse_surge": "medium",
+        "rush_order": "low",
     }.get(anomaly_type, "medium")
 
 
@@ -152,7 +152,7 @@ def check(params: RulesCheckParams) -> dict:
     :param params: 检查参数
     :return: 异常事件列表
     """
-    events = check_rules(params.vehicle, params.route, params.estimate, params.injected)
+    events = check_rules(params.courier, params.route, params.estimate, params.injected)
     return {"events": events, "event_count": len(events)}
 
 

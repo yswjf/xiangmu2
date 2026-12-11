@@ -26,7 +26,7 @@ from app.services.scenario import (  # noqa: E402  需要先补 sys.path
     SEED,
     generate_network,
     generate_orders,
-    generate_vehicles,
+    generate_couriers,
 )
 
 
@@ -36,7 +36,7 @@ def write_orders(orders: list[dict]) -> None:
     :param orders: 订单列表
     """
     path = DATA_DIR / "orders.csv"
-    fields = ["id", "customer", "pickup_node", "delivery_node", "weight_kg",
+    fields = ["id", "customer", "fulfillment_node", "delivery_node", "weight_kg",
               "tw_start", "tw_end", "priority", "raw_text"]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
@@ -44,17 +44,17 @@ def write_orders(orders: list[dict]) -> None:
         writer.writerows(orders)
 
 
-def write_vehicles(vehicles: list[dict]) -> None:
-    """写出 vehicles.csv。
+def write_couriers(couriers: list[dict]) -> None:
+    """写出 couriers.csv。
 
-    :param vehicles: 车辆列表
+    :param couriers: 配送员列表
     """
-    path = DATA_DIR / "vehicles.csv"
-    fields = ["id", "capacity_kg", "speed_kmh", "start_node", "driver", "status"]
+    path = DATA_DIR / "couriers.csv"
+    fields = ["id", "capacity_kg", "speed_kmh", "start_node", "courier_name", "status"]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
-        writer.writerows(vehicles)
+        writer.writerows(couriers)
 
 
 def main() -> None:
@@ -64,13 +64,13 @@ def main() -> None:
 
     road = generate_network(rng)
     orders = generate_orders(rng, road, 36)
-    vehicles = generate_vehicles(rng, road, 10)
+    couriers = generate_couriers(rng, road, 10)
 
     (DATA_DIR / "road_network.json").write_text(
         json.dumps(road, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     write_orders(orders)
-    write_vehicles(vehicles)
+    write_couriers(couriers)
     (DATA_DIR / "anomalies.json").write_text(
         json.dumps({"templates": list(ANOMALY_TEMPLATES)}, ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -86,7 +86,7 @@ def main() -> None:
 
     print(f"路网节点 {len(road['nodes'])} 个，边 {len(road['edges'])} 条 -> {DATA_DIR / 'road_network.json'}")
     print(f"订单 {len(orders)} 条 -> {DATA_DIR / 'orders.csv'}")
-    print(f"车辆 {len(vehicles)} 辆 -> {DATA_DIR / 'vehicles.csv'}")
+    print(f"车辆 {len(couriers)} 辆 -> {DATA_DIR / 'couriers.csv'}")
     print(f"异常模板 {len(ANOMALY_TEMPLATES)} 个 -> {DATA_DIR / 'anomalies.json'}")
     print(f"评测场景 {len(SCENARIOS)} 个 -> {DATA_DIR / 'scenarios.json'}")
     print(f"历史案例 {len(HISTORICAL_CASES)} 条 -> {DATA_DIR / 'historical_cases.json'}")

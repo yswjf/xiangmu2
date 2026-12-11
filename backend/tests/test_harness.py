@@ -37,9 +37,9 @@ def _make_session_factory(tmp_path: Path):
 
 def test_blackboard_write_and_read():
     board = Blackboard()
-    version = board.write("orders", [{"id": "ORD-0001"}], "order_parser")
+    version = board.write("orders", [{"id": "SO-0001"}], "order_parser")
     assert version == 1
-    assert board.read("orders")[0]["id"] == "ORD-0001"
+    assert board.read("orders")[0]["id"] == "SO-0001"
     assert board.has("orders") is True
     assert board.version("orders") == 1
 
@@ -65,13 +65,13 @@ def test_blackboard_detects_version_conflict():
 
 def test_blackboard_snapshot_restore_roundtrip():
     board = Blackboard()
-    board.write("vehicles", [{"id": "V01"}], "scenario_loader")
-    board.write("orders", [{"id": "ORD-0001"}], "order_parser")
+    board.write("couriers", [{"id": "C01"}], "scenario_loader")
+    board.write("orders", [{"id": "SO-0001"}], "order_parser")
     snapshot = board.snapshot()
 
     restored = Blackboard()
     restored.restore(snapshot)
-    assert restored.read("orders") == [{"id": "ORD-0001"}]
+    assert restored.read("orders") == [{"id": "SO-0001"}]
     assert restored.version("orders") == 1
 
 
@@ -79,27 +79,27 @@ def test_blackboard_numbers_and_identifiers():
     board = Blackboard()
     board.write(
         "estimates",
-        [{"vehicle_id": "V01", "total_distance_km": 120.5, "stops": [{"arrival_hour": 9.25}]}],
+        [{"courier_id": "C01", "total_distance_km": 120.5, "stops": [{"arrival_hour": 9.25}]}],
         "eta_estimator",
     )
-    board.write("orders", [{"id": "ORD-0001", "pickup_node": "N03"}], "order_parser")
+    board.write("orders", [{"id": "SO-0001", "fulfillment_node": "N03"}], "order_parser")
     numbers = board.numbers()
     assert 120.5 in numbers
     assert 9.25 in numbers
     identifiers = board.identifiers()
-    assert "V01" in identifiers
-    assert "ORD-0001" in identifiers
+    assert "C01" in identifiers
+    assert "SO-0001" in identifiers
     assert "N03" in identifiers
 
 
 # ---------- Guardrails ----------
 
 
-def _board_with_vehicles() -> Blackboard:
+def _board_with_couriers() -> Blackboard:
     board = Blackboard()
     board.write(
-        "vehicles",
-        [{"id": "V01", "capacity_kg": 1000.0}, {"id": "V02", "capacity_kg": 2000.0}],
+        "couriers",
+        [{"id": "C01", "capacity_kg": 1000.0}, {"id": "C02", "capacity_kg": 2000.0}],
         "scenario_loader",
     )
     return board
@@ -108,18 +108,18 @@ def _board_with_vehicles() -> Blackboard:
 def test_guardrail_capacity_catches_overload():
     guardrails = Guardrails()
     result = guardrails.check_capacity(
-        [{"vehicle_id": "V01", "load_kg": 1500.0}], _board_with_vehicles().read("vehicles")
+        [{"courier_id": "C01", "load_kg": 1500.0}], _board_with_couriers().read("couriers")
     )
     assert result.ok is False
-    assert "V01" in result.violations[0]
+    assert "C01" in result.violations[0]
 
 
 def test_guardrail_window_catches_late_stop():
     guardrails = Guardrails()
     routes = [
         {
-            "vehicle_id": "V01",
-            "stops": [{"order_id": "ORD-0001", "arrival_hour": 10.0, "tw_end": 9.0, "node": "N03"}],
+            "courier_id": "C01",
+            "stops": [{"order_id": "SO-0001", "arrival_hour": 10.0, "tw_end": 9.0, "node": "N03"}],
         }
     ]
     result = guardrails.check_window(routes)
@@ -128,7 +128,7 @@ def test_guardrail_window_catches_late_stop():
 
 def test_guardrail_grounding_catches_fabricated_number():
     guardrails = Guardrails()
-    board = _board_with_vehicles()
+    board = _board_with_couriers()
     board.write("estimates", [{"total_distance_km": 120.0}], "eta_estimator")
     ok = guardrails.check_grounding("本次配送里程 120 公里", board)
     assert ok.ok is True
@@ -136,12 +136,12 @@ def test_guardrail_grounding_catches_fabricated_number():
     assert bad.ok is False
 
 
-def test_guardrail_identifiers_catches_fake_vehicle():
+def test_guardrail_identifiers_catches_fake_courier():
     guardrails = Guardrails()
-    board = _board_with_vehicles()
-    result = guardrails.check_identifiers("由 V99 执行本次任务", board)
+    board = _board_with_couriers()
+    result = guardrails.check_identifiers("由 C99 执行本次任务", board)
     assert result.ok is False
-    assert "V99" in result.violations[0]
+    assert "C99" in result.violations[0]
 
 
 def test_guardrail_blocks_auto_execution_of_risky_action():
@@ -154,15 +154,15 @@ def test_guardrail_blocks_auto_execution_of_risky_action():
 
 def test_guardrail_validate_dispatches_by_agent():
     guardrails = Guardrails()
-    board = _board_with_vehicles()
+    board = _board_with_couriers()
     result = guardrails.validate(
         "dispatcher",
-        {"assignments": [{"vehicle_id": "V01", "load_kg": 500.0}]},
+        {"assignments": [{"courier_id": "C01", "load_kg": 500.0}]},
         board,
     )
     assert result.ok is True
     bad = guardrails.validate(
-        "dispatcher", {"assignments": [{"vehicle_id": "V01", "load_kg": 5000.0}]}, board
+        "dispatcher", {"assignments": [{"courier_id": "C01", "load_kg": 5000.0}]}, board
     )
     assert bad.ok is False
 
@@ -171,7 +171,7 @@ def test_guardrail_validates_order_fields():
     guardrails = Guardrails()
     result = guardrails.validate(
         "order_parser",
-        {"orders": [{"id": "ORD-0001", "pickup_node": "", "delivery_node": "N02",
+        {"orders": [{"id": "SO-0001", "fulfillment_node": "", "delivery_node": "N02",
                      "weight_kg": 100.0, "tw_start": 8.0, "tw_end": 12.0}]},
         Blackboard(),
     )
@@ -184,14 +184,14 @@ def test_guardrail_validates_order_fields():
 def test_checkpoint_save_and_latest(tmp_path):
     store = CheckpointStore(session_factory=_make_session_factory(tmp_path))
     board = Blackboard()
-    board.write("orders", [{"id": "ORD-0001"}], "order_parser")
+    board.write("orders", [{"id": "SO-0001"}], "order_parser")
     store.save("run-1", 3, "PARSE", board.snapshot())
 
     latest = store.latest("run-1")
     assert latest is not None
     assert latest.state == "PARSE"
     assert latest.step_no == 3
-    assert latest.blackboard["orders"]["value"][0]["id"] == "ORD-0001"
+    assert latest.blackboard["orders"]["value"][0]["id"] == "SO-0001"
 
 
 def test_checkpoint_history_keeps_order(tmp_path):

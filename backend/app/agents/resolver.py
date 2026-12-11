@@ -30,7 +30,7 @@ class ResolverAgent(Agent):
         feedback = self.ctx.read("human_feedback") or []
         rejected_events = {str(item.get("event_id", "")) for item in feedback}
         assignments = self.ctx.read("assignments") or []
-        vehicles = {str(item.get("id")): item for item in (self.ctx.read("vehicles") or [])}
+        couriers = {str(item.get("id")): item for item in (self.ctx.read("couriers") or [])}
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
 
         # 保留此前已决策的动作（已批准 / 已驳回 / 已执行），保证处置轨迹完整
@@ -46,7 +46,7 @@ class ResolverAgent(Agent):
                 continue
             if anomaly_id in handled:
                 continue
-            decision = decide_action(anomaly, assignments, vehicles, orders, self.ctx.call_tool)
+            decision = decide_action(anomaly, assignments, couriers, orders, self.ctx.call_tool)
             reference = self._reference(anomaly)
             if reference.get("cases"):
                 first = reference["cases"][0]
@@ -78,7 +78,7 @@ class ResolverAgent(Agent):
         """人工驳回后的降级处置：只通知客户，不再提议原方案。"""
         return {
             "action_type": "notify",
-            "params": {"vehicle_id": str(anomaly.get("target_id", ""))},
+            "params": {"courier_id": str(anomaly.get("target_id", ""))},
             "rationale": "人工驳回原处置方案，改为通知客户并持续监控运力",
         }
 
@@ -86,7 +86,7 @@ class ResolverAgent(Agent):
         """检索同类历史案例，供处置决策参考。
 
         检索用的是**中文**查询词：案例库里的标题与摘要都是中文，
-        若用英文枚举值（如 ``vehicle_breakdown``）去查，字符 n-gram
+        若用英文枚举值（如 ``courier_breakdown``）去查，字符 n-gram
         与中文语料几乎不重合，相似度会趋近 0、排序失去意义。
         这里用异常类型的中文标签 + 目标对象拼成查询。
         """
@@ -139,7 +139,7 @@ class ResolverAgent(Agent):
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
         order_id = str(order_ids[0]) if order_ids else ""
         customer = str(orders.get(order_id, {}).get("customer", "客户"))
-        target = str(params.get("to_vehicle", "")) or str(params.get("vehicle_id", ""))
+        target = str(params.get("to_courier", "")) or str(params.get("courier_id", ""))
         template = (
             f"{customer}您好，您的订单 {order_id} 因{ANOMALY_LABELS.get(str(anomaly.get('type', '')), '运力安排调整')}"
             f"需要调整，已安排车辆 {target} 接续处理，我们会持续跟进并第一时间同步进展。"

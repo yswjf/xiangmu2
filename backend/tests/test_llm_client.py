@@ -36,14 +36,14 @@ def test_parse_json_handles_nested_braces():
 def test_parse_json_repairs_truncated_array():
     """输出撞上 max_tokens 被截断时，抢救出已完整的数组元素。"""
     truncated = (
-        '{"orders": [{"id": "ORD-0001", "weight_kg": 790}, '
-        '{"id": "ORD-0002", "weight_kg": 110}, '
-        '{"id": "ORD-0003", "weig'
+        '{"orders": [{"id": "SO-0001", "weight_kg": 790}, '
+        '{"id": "SO-0002", "weight_kg": 110}, '
+        '{"id": "SO-0003", "weig'
     )
     result = LLMClient.parse_json(truncated)
     assert list(result.keys()) == ["orders"]
     assert len(result["orders"]) == 2
-    assert result["orders"][0]["id"] == "ORD-0001"
+    assert result["orders"][0]["id"] == "SO-0001"
     assert result["orders"][1]["weight_kg"] == 110
 
 

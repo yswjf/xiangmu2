@@ -17,7 +17,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.core.db import init_db, session_factory  # noqa: E402
 from app.core.logging import setup_logging  # noqa: E402
-from app.models import Order, Scenario, Vehicle  # noqa: E402
+from app.models import Order, Scenario, Courier  # noqa: E402
 from app.services.scenario import (  # noqa: E402
     build_scenario,
     load_default_scenario,
@@ -47,7 +47,7 @@ def main() -> None:
                     id=f"seed-{order['id']}",
                     run_id="",
                     customer=order["customer"],
-                    pickup_node=order["pickup_node"],
+                    fulfillment_node=order["fulfillment_node"],
                     delivery_node=order["delivery_node"],
                     weight_kg=order["weight_kg"],
                     tw_start=order["tw_start"],
@@ -58,15 +58,15 @@ def main() -> None:
                     status="pending",
                 )
             )
-        for vehicle in data.vehicles:
+        for courier in data.couriers:
             session.merge(
-                Vehicle(
-                    id=f"seed-{vehicle['id']}",
+                Courier(
+                    id=f"seed-{courier['id']}",
                     run_id="",
-                    capacity_kg=vehicle["capacity_kg"],
-                    speed_kmh=vehicle["speed_kmh"],
-                    start_node=vehicle["start_node"],
-                    driver=vehicle["driver"],
+                    capacity_kg=courier["capacity_kg"],
+                    speed_kmh=courier["speed_kmh"],
+                    start_node=courier["start_node"],
+                    courier_name=courier["courier_name"],
                     status="idle",
                 )
             )
@@ -79,13 +79,13 @@ def main() -> None:
                 seed=data.seed,
                 config={
                     "order_count": len(data.orders),
-                    "vehicle_count": len(data.vehicles),
+                    "courier_count": len(data.couriers),
                     "anomaly": data.anomaly,
                 },
             )
         )
         session.commit()
-    print(f"场景 {data.id} 已写入：订单 {len(data.orders)} 条，车辆 {len(data.vehicles)} 辆")
+    print(f"场景 {data.id} 已写入：订单 {len(data.orders)} 条，车辆 {len(data.couriers)} 辆")
 
 
 if __name__ == "__main__":

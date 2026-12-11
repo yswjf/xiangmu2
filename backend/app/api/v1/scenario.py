@@ -7,7 +7,7 @@ from sqlalchemy import delete
 
 from app.core.db import session_factory
 from app.core.logging import get_logger
-from app.models import AnomalyEvent, Order, ResolutionAction, Route, Run, Scenario, TraceStep, Vehicle
+from app.models import AnomalyEvent, Order, ResolutionAction, Route, Run, Scenario, TraceStep, Courier
 from app.schemas.dispatch import ScenarioOut
 from app.services.scenario import (
     build_scenario,
@@ -42,7 +42,7 @@ def list_scenarios() -> list[ScenarioOut]:
                 kind=str(item.get("kind", "normal")),
                 description=str(item.get("description", "")),
                 order_count=int(config.get("order_count", 0)),
-                vehicle_count=int(config.get("vehicle_count", 0)),
+                courier_count=int(config.get("courier_count", 0)),
                 anomaly=config.get("anomaly"),
             )
         )
@@ -54,7 +54,7 @@ def list_scenarios() -> list[ScenarioOut]:
             kind="normal",
             description=default.description,
             order_count=len(default.orders),
-            vehicle_count=len(default.vehicles),
+            courier_count=len(default.couriers),
             anomaly=None,
         )
     )
@@ -80,14 +80,14 @@ def load_scenario(payload: LoadScenarioRequest) -> dict:
 
     with session_factory() as session:
         session.execute(delete(Order).where(Order.id.like("seed-%")))
-        session.execute(delete(Vehicle).where(Vehicle.id.like("seed-%")))
+        session.execute(delete(Courier).where(Courier.id.like("seed-%")))
         for order in data.orders:
             session.add(
                 Order(
                     id=f"seed-{order['id']}",
                     run_id="",
                     customer=order["customer"],
-                    pickup_node=order["pickup_node"],
+                    fulfillment_node=order["fulfillment_node"],
                     delivery_node=order["delivery_node"],
                     weight_kg=order["weight_kg"],
                     tw_start=order["tw_start"],
@@ -98,15 +98,15 @@ def load_scenario(payload: LoadScenarioRequest) -> dict:
                     status="pending",
                 )
             )
-        for vehicle in data.vehicles:
+        for courier in data.couriers:
             session.add(
-                Vehicle(
-                    id=f"seed-{vehicle['id']}",
+                Courier(
+                    id=f"seed-{courier['id']}",
                     run_id="",
-                    capacity_kg=vehicle["capacity_kg"],
-                    speed_kmh=vehicle["speed_kmh"],
-                    start_node=vehicle["start_node"],
-                    driver=vehicle["driver"],
+                    capacity_kg=courier["capacity_kg"],
+                    speed_kmh=courier["speed_kmh"],
+                    start_node=courier["start_node"],
+                    courier_name=courier["courier_name"],
                     status="idle",
                 )
             )
@@ -117,17 +117,17 @@ def load_scenario(payload: LoadScenarioRequest) -> dict:
                 kind=data.kind,
                 description=data.description,
                 seed=data.seed,
-                config={"order_count": len(data.orders), "vehicle_count": len(data.vehicles),
+                config={"order_count": len(data.orders), "courier_count": len(data.couriers),
                         "anomaly": data.anomaly},
             )
         )
         session.commit()
-    logger.info("场景已装载：%s（订单 %s 条，车辆 %s 辆）", data.id, len(data.orders), len(data.vehicles))
+    logger.info("场景已装载：%s（订单 %s 条，车辆 %s 辆）", data.id, len(data.orders), len(data.couriers))
     return {
         "ok": True,
         "scenario_id": data.id,
         "order_count": len(data.orders),
-        "vehicle_count": len(data.vehicles),
+        "courier_count": len(data.couriers),
     }
 
 
@@ -138,7 +138,7 @@ def reset() -> dict:
     :return: 处理结果
     """
     with session_factory() as session:
-        for model in (TraceStep, ResolutionAction, AnomalyEvent, Route, Order, Vehicle, Run):
+        for model in (TraceStep, ResolutionAction, AnomalyEvent, Route, Order, Courier, Run):
             session.execute(delete(model))
         session.commit()
     logger.info("业务数据已重置")

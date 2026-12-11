@@ -19,53 +19,53 @@ logger = get_logger(__name__)
 
 
 
-def _naive_plan(scenario: ScenarioData, orders: list[dict], vehicles: list[dict]) -> dict:
+def _naive_plan(scenario: ScenarioData, orders: list[dict], couriers: list[dict]) -> dict:
     """构造单 Agent 直出的朴素方案（演示模式占位）。
 
     只按载重做简单贪心，不做路径与时间窗计算——这正是没有工具与守卫的代价。
 
     :param scenario: 场景
     :param orders: 订单
-    :param vehicles: 车辆
+    :param couriers: 车辆
     :return: 方案字典
     """
     assignments: list[dict] = []
     loads: dict[str, float] = {}
-    for vehicle in vehicles:
-        loads[str(vehicle.get("id", "V01"))] = 0.0
+    for courier in couriers:
+        loads[str(courier.get("id", "C01"))] = 0.0
     for order in orders:
         weight = float(order.get("weight_kg", 0.0) or 0.0)
         chosen = ""
-        for vehicle in vehicles:
-            vehicle_id = str(vehicle.get("id", "V01"))
-            capacity = float(vehicle.get("capacity_kg", 0.0) or 0.0)
-            if loads.get(vehicle_id, 0.0) + weight <= capacity:
-                chosen = vehicle_id
+        for courier in couriers:
+            courier_id = str(courier.get("id", "C01"))
+            capacity = float(courier.get("capacity_kg", 0.0) or 0.0)
+            if loads.get(courier_id, 0.0) + weight <= capacity:
+                chosen = courier_id
                 break
-        if not chosen and vehicles:
-            chosen = str(vehicles[0].get("id", "V01"))
+        if not chosen and couriers:
+            chosen = str(couriers[0].get("id", "C01"))
         if not chosen:
             continue
         loads[chosen] = loads.get(chosen, 0.0) + weight
         for item in assignments:
-            if item["vehicle_id"] == chosen:
+            if item["courier_id"] == chosen:
                 item["order_ids"].append(str(order.get("id")))
                 break
         else:
-            assignments.append({"vehicle_id": chosen, "order_ids": [str(order.get("id"))]})
+            assignments.append({"courier_id": chosen, "order_ids": [str(order.get("id"))]})
     return {"assignments": assignments, "report": ""}
 
 
-def _naive_report(orders: list[dict], vehicles: list[dict]) -> str:
+def _naive_report(orders: list[dict], couriers: list[dict]) -> str:
     """构造朴素复盘文本（演示模式占位）。
 
     :param orders: 订单
-    :param vehicles: 车辆
+    :param couriers: 车辆
     :return: 报告文本
     """
     total_weight = sum(float(item.get("weight_kg", 0.0) or 0.0) for item in orders)
     return (
-        f"本次共安排 {len(orders)} 条订单、{len(vehicles)} 台车参与配送，"
+        f"本次共安排 {len(orders)} 条订单、{len(couriers)} 台车参与配送，"
         f"累计货物 {total_weight} 公斤，预计整体配送效率良好、客户满意。"
     )
 
@@ -74,7 +74,7 @@ def _detect_anomalies(
     scenario: ScenarioData,
     grouped: dict[str, list[str]],
     orders: list[dict],
-    vehicles: list[dict],
+    couriers: list[dict],
 ) -> list[dict]:
     """单 Agent 基线的异常检测。
 
@@ -85,22 +85,22 @@ def _detect_anomalies(
     :param scenario: 场景数据
     :param grouped: 车辆到订单 ID 列表的映射
     :param orders: 订单列表
-    :param vehicles: 车辆列表
+    :param couriers: 车辆列表
     :return: 异常事件列表
     """
     weights = {str(item["id"]): float(item.get("weight_kg", 0.0) or 0.0) for item in orders}
-    vehicle_map = {str(item["id"]): item for item in vehicles}
+    courier_map = {str(item["id"]): item for item in couriers}
     events: list[dict] = []
 
-    for vehicle_id, order_ids in grouped.items():
-        vehicle = vehicle_map.get(vehicle_id)
-        if not vehicle:
+    for courier_id, order_ids in grouped.items():
+        courier = courier_map.get(courier_id)
+        if not courier:
             continue
         load = sum(weights.get(order_id, 0.0) for order_id in order_ids)
         found = rules.check_rules(
             {
-                "id": vehicle_id,
-                "capacity_kg": float(vehicle.get("capacity_kg", 0.0) or 0.0),
+                "id": courier_id,
+                "capacity_kg": float(courier.get("capacity_kg", 0.0) or 0.0),
                 "load_kg": load,
             },
             {"order_ids": order_ids},
@@ -135,13 +135,13 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
     nodes = scenario.nodes()
     raw_orders = [{"id": str(item.get("id")), "raw_text": str(item.get("raw_text", ""))} for item in scenario.orders]
     orders = parser.parse_orders(raw_orders, nodes)
-    vehicles = scenario.vehicles
+    couriers = scenario.couriers
 
-    mock_content = json.dumps(_naive_plan(scenario, orders, vehicles), ensure_ascii=False)
+    mock_content = json.dumps(_naive_plan(scenario, orders, couriers), ensure_ascii=False)
     plan = ctx.llm_json(
         [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps({"orders": orders, "vehicles": vehicles}, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps({"orders": orders, "couriers": couriers}, ensure_ascii=False)},
         ],
         mock_content=mock_content,
     )
@@ -150,33 +150,33 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
     # 用同一套确定性校验器检查方案（这正是 Harness 里 Guardrails 做的事）
     grouped: dict[str, list[str]] = {}
     for item in assignments:
-        grouped.setdefault(str(item.get("vehicle_id", "")), []).extend(
+        grouped.setdefault(str(item.get("courier_id", "")), []).extend(
             str(order_id) for order_id in (item.get("order_ids") or [])
         )
     weights = {str(item["id"]): float(item.get("weight_kg", 0.0) or 0.0) for item in orders}
-    capacity_map = {str(item.get("id")): float(item.get("capacity_kg", 0.0) or 0.0) for item in vehicles}
+    capacity_map = {str(item.get("id")): float(item.get("capacity_kg", 0.0) or 0.0) for item in couriers}
     violations: list[str] = []
-    for vehicle_id, order_ids in grouped.items():
+    for courier_id, order_ids in grouped.items():
         load = sum(weights.get(order_id, 0.0) for order_id in order_ids)
-        result = validators.check_capacity(capacity_map.get(vehicle_id, 0.0), load)
+        result = validators.check_capacity(capacity_map.get(courier_id, 0.0), load)
         if not result["ok"]:
-            violations.append(f"车辆 {vehicle_id} {result['violation']}")
-    unknown_vehicles = [vid for vid in grouped if vid not in capacity_map]
-    violations.extend(f"引用了不存在的车辆 {vid}" for vid in unknown_vehicles)
+            violations.append(f"车辆 {courier_id} {result['violation']}")
+    unknown_couriers = [vid for vid in grouped if vid not in capacity_map]
+    violations.extend(f"引用了不存在的车辆 {vid}" for vid in unknown_couriers)
 
     # 异常检测与处置：单 Agent 基线也会用同一套规则引擎发现异常并给出处置动作，
     # 区别只在于它一次性直出、未经人工审批即标记为 executed。
-    anomalies = _detect_anomalies(scenario, grouped, orders, vehicles)
+    anomalies = _detect_anomalies(scenario, grouped, orders, couriers)
     assignments_list = [
-        {"vehicle_id": vehicle_id, "order_ids": order_ids}
-        for vehicle_id, order_ids in grouped.items()
+        {"courier_id": courier_id, "order_ids": order_ids}
+        for courier_id, order_ids in grouped.items()
     ]
-    vehicle_map = {str(item["id"]): item for item in vehicles}
+    courier_map = {str(item["id"]): item for item in couriers}
     order_map = {str(item["id"]): item for item in orders}
     actions: list[dict] = []
     for anomaly in anomalies:
         decision = handling.decide_action(
-            anomaly, assignments_list, vehicle_map, order_map, ctx.call_tool
+            anomaly, assignments_list, courier_map, order_map, ctx.call_tool
         )
         actions.append(
             {
@@ -195,19 +195,19 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": json.dumps({"orders": orders}, ensure_ascii=False)},
             ],
-            mock_content=_naive_report(orders, vehicles),
+            mock_content=_naive_report(orders, couriers),
         )
     if not report_text:
-        report_text = _naive_report(orders, vehicles)
+        report_text = _naive_report(orders, couriers)
 
-    grounded = list(weights.values()) + list(capacity_map.values()) + [float(len(orders)), float(len(vehicles))]
+    grounded = list(weights.values()) + list(capacity_map.values()) + [float(len(orders)), float(len(couriers))]
     grounding = validators.grounding_check(report_text, grounded)
 
     ctx.tracer.step(
         agent="single_agent",
         action="single_pass_plan",
         state="SINGLE",
-        input_summary=f"订单 {len(orders)} 条，车辆 {len(vehicles)} 辆",
+        input_summary=f"订单 {len(orders)} 条，车辆 {len(couriers)} 辆",
         output_summary=f"一次性方案：{len(grouped)} 台车承接，违规 {len(violations)} 项",
         tool_calls=[],
         guardrail={"ok": not violations, "violations": violations},
@@ -222,7 +222,7 @@ def run_single_agent(ctx: HarnessContext, scenario: ScenarioData) -> RunOutcome:
         "summary": report_text,
         "overview": {
             "order_count": len(orders),
-            "vehicle_count": len(vehicles),
+            "courier_count": len(couriers),
             "assigned_count": len(grouped),
             "violation_count": len(violations),
         },

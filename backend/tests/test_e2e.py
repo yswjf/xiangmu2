@@ -61,7 +61,7 @@ def _normal_scenario():
             "name": "端到端正常场景",
             "kind": "normal",
             "seed": 4242,
-            "config": {"order_count": 18, "vehicle_count": 6, "anomaly": None},
+            "config": {"order_count": 18, "courier_count": 6, "anomaly": None},
         }
     )
 
@@ -79,8 +79,8 @@ def _breakdown_scenario():
             "seed": 4243,
             "config": {
                 "order_count": 18,
-                "vehicle_count": 6,
-                "anomaly": {"type": "vehicle_breakdown", "target": "V02", "params": {}},
+                "courier_count": 6,
+                "anomaly": {"type": "courier_breakdown", "target": "C02", "params": {}},
             },
         }
     )
@@ -166,8 +166,8 @@ def test_capacity_and_window_guardrails_pass(tmp_path):
     context = _make_context("run-guard", factory)
     Supervisor(context, _normal_scenario()).run()
 
-    vehicles = context.read("vehicles") or []
-    capacity = context.guardrails.check_capacity(context.read("assignments") or [], vehicles)
+    couriers = context.read("couriers") or []
+    capacity = context.guardrails.check_capacity(context.read("assignments") or [], couriers)
     assert capacity.ok, capacity.violations
 
     window = context.guardrails.check_window(context.read("routes") or [])
@@ -275,7 +275,7 @@ def test_default_scenario_orders_are_parsed_accurately():
     for item in parsed:
         expected = truth[item["id"]]
         assert item["weight_kg"] == pytest.approx(expected["weight_kg"])
-        assert item["pickup_node"] == expected["pickup_node"]
+        assert item["fulfillment_node"] == expected["fulfillment_node"]
         assert item["delivery_node"] == expected["delivery_node"]
         assert item["tw_end"] == pytest.approx(expected["tw_end"])
         assert item["priority"] == expected["priority"]

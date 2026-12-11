@@ -47,7 +47,7 @@ class VrpSolveParams(BaseModel):
 class VrpReassignParams(BaseModel):
     """改派可行性校验参数。"""
 
-    vehicle_id: str = Field(default="", description="目标车辆 ID")
+    courier_id: str = Field(default="", description="目标车辆 ID")
     capacity_kg: float = Field(default=0.0, description="车辆额定载重")
     speed_kmh: float = Field(default=0.0, description="车辆速度")
     start_node: str = Field(default="", description="车辆起始节点")
@@ -69,7 +69,7 @@ class StopSpec(BaseModel):
 class EtaEstimateParams(BaseModel):
     """ETA 估算参数。"""
 
-    vehicle_id: str = Field(default="", description="车辆 ID")
+    courier_id: str = Field(default="", description="车辆 ID")
     speed_kmh: float = Field(gt=0, description="车辆速度（km/h）")
     start_node: str = Field(min_length=1, description="车辆起始节点")
     stops: list[StopSpec] = Field(default_factory=list, description="按行驶顺序排列的站点")
@@ -88,7 +88,7 @@ class CostParams(BaseModel):
 class RulesCheckParams(BaseModel):
     """异常规则检查参数。"""
 
-    vehicle: dict = Field(default_factory=dict, description="车辆信息")
+    courier: dict = Field(default_factory=dict, description="车辆信息")
     route: dict = Field(default_factory=dict, description="路线信息")
     estimate: dict = Field(default_factory=dict, description="ETA 估算结果")
     injected: dict = Field(default_factory=dict, description="注入的异常（可为空）")
@@ -97,7 +97,7 @@ class RulesCheckParams(BaseModel):
 class CapacityParams(BaseModel):
     """载重校验参数。"""
 
-    vehicle_id: str = Field(default="", description="车辆 ID")
+    courier_id: str = Field(default="", description="车辆 ID")
     capacity_kg: float = Field(ge=0, description="额定载重")
     load_kg: float = Field(ge=0, description="实际装载")
 

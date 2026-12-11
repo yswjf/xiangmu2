@@ -1,6 +1,6 @@
 """ORM 实体定义。
 
-所有业务表（运行、订单、车辆、路线、异常、处置动作、轨迹、检查点、场景）都定义在这里，
+所有业务表（运行、订单、配送员、路线、异常、处置动作、轨迹、检查点、场景）都定义在这里，
 使用 SQLAlchemy 2.x 的 ``Mapped[]`` / ``mapped_column()`` 类型化写法。
 """
 from __future__ import annotations
@@ -33,14 +33,14 @@ class Run(Base):
 
 
 class Order(Base):
-    """订单（含解析结果与原始口语描述）。"""
+    """电商订单（含解析结果与买家原始留言）。"""
 
     __tablename__ = "orders"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     run_id: Mapped[str] = mapped_column(String(32), ForeignKey("runs.id"), default="", index=True)
     customer: Mapped[str] = mapped_column(String(64), default="")
-    pickup_node: Mapped[str] = mapped_column(String(32), default="")
+    fulfillment_node: Mapped[str] = mapped_column(String(32), default="")
     delivery_node: Mapped[str] = mapped_column(String(32), default="")
     weight_kg: Mapped[float] = mapped_column(Float, default=0.0)
     tw_start: Mapped[float] = mapped_column(Float, default=0.0)
@@ -51,28 +51,28 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(24), default="pending")
 
 
-class Vehicle(Base):
-    """车辆（载重与速度是硬约束来源）。"""
+class Courier(Base):
+    """配送员（载重与速度是硬约束来源）。"""
 
-    __tablename__ = "vehicles"
+    __tablename__ = "couriers"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     run_id: Mapped[str] = mapped_column(String(32), ForeignKey("runs.id"), default="", index=True)
     capacity_kg: Mapped[float] = mapped_column(Float, default=0.0)
     speed_kmh: Mapped[float] = mapped_column(Float, default=0.0)
     start_node: Mapped[str] = mapped_column(String(32), default="")
-    driver: Mapped[str] = mapped_column(String(64), default="")
+    courier_name: Mapped[str] = mapped_column(String(64), default="")
     status: Mapped[str] = mapped_column(String(24), default="idle")
 
 
 class Route(Base):
-    """车辆路线（数值全部由工具计算）。"""
+    """配送路线（数值全部由工具计算）。"""
 
     __tablename__ = "routes"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     run_id: Mapped[str] = mapped_column(String(32), ForeignKey("runs.id"), default="", index=True)
-    vehicle_id: Mapped[str] = mapped_column(String(32), default="", index=True)
+    courier_id: Mapped[str] = mapped_column(String(32), default="", index=True)
     ordered_nodes: Mapped[list] = mapped_column(JSON, default=list)
     stops: Mapped[list] = mapped_column(JSON, default=list)
     total_distance: Mapped[float] = mapped_column(Float, default=0.0)
@@ -168,7 +168,7 @@ __all__ = [
     "Base",
     "Run",
     "Order",
-    "Vehicle",
+    "Courier",
     "Route",
     "AnomalyEvent",
     "ResolutionAction",

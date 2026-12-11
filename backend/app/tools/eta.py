@@ -70,7 +70,7 @@ def estimate_route(params: EtaEstimateParams, network=None) -> dict:
 
     duration_h = total_distance / params.speed_kmh if params.speed_kmh > 0 else 0.0
     return {
-        "vehicle_id": params.vehicle_id,
+        "courier_id": params.courier_id,
         "start_node": params.start_node,
         "stops": stops,
         "total_distance_km": round(total_distance, 2),
@@ -106,16 +106,16 @@ def merge_arrivals(routes: list[dict], estimates: list[dict]) -> list[dict]:
     :return: 带到达时刻的路线列表
     """
     arrival_map = {
-        str(item.get("vehicle_id")): {
+        str(item.get("courier_id")): {
             str(stop.get("order_id")) + ":" + str(stop.get("kind")): stop
             for stop in item.get("stops", [])
         }
         for item in estimates
-        if item.get("vehicle_id") != "TOTAL"
+        if item.get("courier_id") != "TOTAL"
     }
     merged: list[dict] = []
     for route in routes:
-        lookups = arrival_map.get(str(route.get("vehicle_id")), {})
+        lookups = arrival_map.get(str(route.get("courier_id")), {})
         stops = []
         for stop in route.get("stops", []):
             key = str(stop.get("order_id")) + ":" + str(stop.get("kind"))
@@ -130,7 +130,7 @@ def merge_arrivals(routes: list[dict], estimates: list[dict]) -> list[dict]:
                     "late_min": float(arrival.get("late_min", 0.0) or 0.0),
                 }
             )
-        merged.append({"vehicle_id": route.get("vehicle_id", ""), "stops": stops})
+        merged.append({"courier_id": route.get("courier_id", ""), "stops": stops})
     return merged
 
 

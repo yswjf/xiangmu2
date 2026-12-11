@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     )
 
     # ---------- 基础 ----------
-    app_name: str = "智慧物流多智能体调度与异常闭环处置系统"
+    app_name: str = "电商订单履约多智能体调度与异常闭环处置系统"
     app_env: str = Field(default="dev", alias="APP_ENV")
     debug: bool = False
     api_prefix: str = "/api/v1"
@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     data_dir: str = str(REPO_DIR / "data")
     reports_dir: str = str(REPO_DIR / "reports")
     web_dir: str = str(REPO_DIR / "web")
-    sqlite_path: str = str(REPO_DIR / "data" / "logi_dispatch.db")
+    sqlite_path: str = str(REPO_DIR / "data" / "ecom_fulfillment.db")
     database_url: str = ""  # 留空则使用本地 SQLite
 
     # ---------- 大模型（OpenAI 兼容协议，标准库 urllib 直连）----------
@@ -75,28 +75,30 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 2048
     llm_timeout: float = 60.0
     llm_max_retries: int = 2
-    # 无 Key 时的演示降级开关；置 false 可强制走确定性模板（用于对照实验）
-    llm_mock_enabled: bool = True
+    # 无 Key 时的演示降级开关；置 true 可强制走确定性模板（用于可复现的对照实验）。
+    # 默认 False：配了 Key 就走真实模型，没配 Key 才退回演示模式，
+    # 避免"配了 Key 却仍在演示模式"这种看起来像没接模型的假象。
+    llm_mock_enabled: bool = False
     # 旧命名，保留兼容（LLM_* 为空时回退到这两个）
     deepseek_api_key: str = ""
     deepseek_base_url: str = ""
 
     # ---------- 业务阈值 ----------
-    # 车辆出班时刻（小时），所有路线以此为起点推算 ETA
+    # 配送员出班时刻（小时），所有路线以此为起点推算 ETA
     shift_start_hour: float = 8.0
-    # 载重校验缓冲（kg）：实际装载不得超过 容量 - 缓冲
+    # 载重校验缓冲（kg）：实际揽收不得超过 容量 - 缓冲
     capacity_buffer_kg: float = 0.0
-    # 时间窗缓冲（分钟）：允许超出时间窗的宽限
+    # 承诺时效缓冲（分钟）：允许超出时效窗的宽限
     time_window_buffer_min: float = 15.0
-    # 单站点卸货服务时长（分钟）
+    # 单个收货点的签收服务时长（分钟）
     service_time_min: float = 10.0
-    # 延误判定阈值（分钟）
+    # 配送超时判定阈值（分钟）
     delay_threshold_min: float = 20.0
-    # 超载判定比例（装载 / 容量 > 1 即超载）
+    # 揽收超载判定比例（揽收 / 容量 > 1 即超载）
     overload_ratio: float = 1.0
-    # 爆仓判定比例（装载 / 容量 > 比例即视为爆仓风险）
+    # 出库产能见顶判定比例（揽收 / 容量 >= 比例即视为产能吃紧）
     surge_ratio: float = 0.9
-    # 成本参数：里程单价（元/km）、工时单价（元/小时）、异常罚金（元/次）
+    # 履约成本参数：里程单价（元/km）、人力单价（元/小时）、异常罚金（元/次）
     cost_per_km: float = 2.4
     cost_per_hour: float = 45.0
     anomaly_penalty: float = 120.0

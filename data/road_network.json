@@ -2,175 +2,175 @@
   "nodes": [
     {
       "id": "N01",
-      "name": "城东物流园",
+      "name": "城东仓配中心",
       "x": 0.56,
       "y": -1.9,
       "type": "warehouse"
     },
     {
       "id": "N02",
-      "name": "城西配送中心",
+      "name": "城西仓配中心",
       "x": 15.1,
       "y": -1.11,
-      "type": "point"
+      "type": "warehouse"
     },
     {
       "id": "N03",
-      "name": "滨江路仓",
+      "name": "滨江路前置仓",
       "x": 32.95,
       "y": 0.71,
       "type": "warehouse"
     },
     {
       "id": "N04",
-      "name": "高新园仓",
+      "name": "高新园前置仓",
       "x": 49.57,
       "y": -1.65,
       "type": "warehouse"
     },
     {
       "id": "N05",
-      "name": "城南中转站",
+      "name": "城南前置仓",
       "x": 63.69,
       "y": -1.88,
       "type": "warehouse"
     },
     {
       "id": "N06",
-      "name": "城北中转站",
+      "name": "城北前置仓",
       "x": -1.13,
       "y": 16.02,
-      "type": "point"
+      "type": "warehouse"
     },
     {
       "id": "N07",
-      "name": "火车站货场",
+      "name": "大学城仓",
       "x": 14.11,
       "y": 14.8,
-      "type": "point"
+      "type": "warehouse"
     },
     {
       "id": "N08",
-      "name": "机场货运站",
+      "name": "开发区仓",
       "x": 32.6,
       "y": 16.18,
-      "type": "point"
+      "type": "warehouse"
     },
     {
       "id": "N09",
-      "name": "大学城仓",
+      "name": "老城区前置仓",
       "x": 46.88,
       "y": 16.36,
       "type": "warehouse"
     },
     {
       "id": "N10",
-      "name": "开发区仓",
+      "name": "西湖路仓",
       "x": 65.24,
       "y": 14.03,
       "type": "warehouse"
     },
     {
       "id": "N11",
-      "name": "老城区中转站",
+      "name": "人民路仓",
       "x": 1.22,
       "y": 32.79,
-      "type": "point"
+      "type": "warehouse"
     },
     {
       "id": "N12",
-      "name": "西湖路仓",
+      "name": "建设路前置仓",
       "x": 15.36,
       "y": 30.62,
       "type": "warehouse"
     },
     {
       "id": "N13",
-      "name": "人民路仓",
+      "name": "望江路仓",
       "x": 33.83,
       "y": 31.35,
       "type": "warehouse"
     },
     {
       "id": "N14",
-      "name": "建设路中转站",
+      "name": "阳光花园小区",
       "x": 46.37,
       "y": 30.39,
       "type": "point"
     },
     {
       "id": "N15",
-      "name": "望江路仓",
+      "name": "碧水云天花园",
       "x": 65.39,
       "y": 32.41,
-      "type": "warehouse"
+      "type": "point"
     },
     {
       "id": "N16",
-      "name": "江北中转站",
+      "name": "翠湖新村",
       "x": 1.23,
       "y": 48.92,
       "type": "point"
     },
     {
       "id": "N17",
-      "name": "环城西路仓",
+      "name": "金桂华苑",
       "x": 16.14,
       "y": 49.89,
       "type": "point"
     },
     {
       "id": "N18",
-      "name": "光明路中转站",
+      "name": "锦绣家园",
       "x": 31.51,
       "y": 48.21,
       "type": "point"
     },
     {
       "id": "N19",
-      "name": "工业园东仓",
+      "name": "青禾公寓",
       "x": 49.32,
       "y": 48.47,
-      "type": "warehouse"
+      "type": "point"
     },
     {
       "id": "N20",
-      "name": "工业园西仓",
+      "name": "星河湾小区",
       "x": 65.45,
       "y": 48.31,
-      "type": "warehouse"
+      "type": "point"
     },
     {
       "id": "N21",
-      "name": "南山路仓",
+      "name": "万象家园",
       "x": 0.82,
       "y": 62.18,
-      "type": "warehouse"
+      "type": "point"
     },
     {
       "id": "N22",
-      "name": "北辰路中转站",
+      "name": "幸福里小区",
       "x": 14.91,
       "y": 63.16,
       "type": "point"
     },
     {
       "id": "N23",
-      "name": "沿江大道仓",
+      "name": "长安雅苑",
       "x": 30.32,
       "y": 62.93,
-      "type": "warehouse"
+      "type": "point"
     },
     {
       "id": "N24",
-      "name": "青云路中转站",
+      "name": "枫林花园",
       "x": 46.4,
       "y": 63.11,
       "type": "point"
     },
     {
       "id": "N25",
-      "name": "高铁站货场",
+      "name": "蓝湾新村",
       "x": 64.54,
       "y": 63.46,
       "type": "point"

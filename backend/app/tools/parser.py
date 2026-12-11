@@ -154,7 +154,7 @@ def parse_order_text(raw_text: str, nodes: dict[str, dict], order_id: str = "") 
     return {
         "id": order_id,
         "customer": extract_customer(text),
-        "pickup_node": pickup,
+        "fulfillment_node": pickup,
         "delivery_node": delivery,
         "weight_kg": extract_weight(text),
         "tw_start": round(start, 2),

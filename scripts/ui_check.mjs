@@ -103,7 +103,7 @@ await evaluate(`(() => {
   sel.value = 'S07';
   const anomaly = document.querySelector('#anomaly');
   anomaly.value = 'vehicle_breakdown';
-  document.querySelector('#target').value = 'V02';
+  document.querySelector('#target').value = 'C02';
   document.querySelector('#start').click();
   return true;
 })()`);

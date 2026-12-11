@@ -37,7 +37,7 @@ def health() -> dict:
     return {
         "status": "ok" if db_ok else "degraded",
         "db": db_ok,
-        "llm": "configured" if settings.deepseek_api_key else "mock",
+        "llm": "configured" if settings.resolved_llm_api_key else "mock",
         "harness_enabled": settings.harness_enabled,
         "solver": settings.solver_name,
         "version": f"{settings.app_name} {settings.app_env}",

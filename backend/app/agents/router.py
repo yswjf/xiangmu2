@@ -24,13 +24,13 @@ class RouterAgent(Agent):
         """
         assignments = self.ctx.read("assignments") or []
         orders = {str(item.get("id")): item for item in (self.ctx.read("orders") or [])}
-        vehicles = {str(item.get("id")): item for item in (self.ctx.read("vehicles") or [])}
+        couriers = {str(item.get("id")): item for item in (self.ctx.read("couriers") or [])}
 
         routes: list[dict] = []
         for assignment in assignments:
-            vehicle_id = str(assignment.get("vehicle_id", ""))
-            vehicle = vehicles.get(vehicle_id)
-            if not vehicle:
+            courier_id = str(assignment.get("courier_id", ""))
+            courier = couriers.get(courier_id)
+            if not courier:
                 continue
             order_ids = [str(item) for item in assignment.get("order_ids", [])]
             slots: list[tuple[str, dict]] = []
@@ -42,7 +42,7 @@ class RouterAgent(Agent):
                     (
                         f"{order_id}:P",
                         {
-                            "node": str(order.get("pickup_node", "")),
+                            "node": str(order.get("fulfillment_node", "")),
                             "order_id": order_id,
                             "kind": "pickup",
                             "tw_end": 0.0,
@@ -66,7 +66,7 @@ class RouterAgent(Agent):
             solve_result = self.ctx.call_tool(
                 "vrp.solve",
                 {
-                    "start_node": str(vehicle.get("start_node", "")),
+                    "start_node": str(courier.get("start_node", "")),
                     "stops": [key for key, _ in slots],
                     "stop_nodes": [info["node"] for _, info in slots],
                     # 取货必须早于送货：把 (取货槽位, 送货槽位) 作为先后约束传给求解器
@@ -75,14 +75,14 @@ class RouterAgent(Agent):
                     ],
                     # 时间窗：送货槽位带截止时刻，供求解器做超时最小化
                     "stop_tw_end": [info["tw_end"] for _, info in slots],
-                    "speed_kmh": float(vehicle.get("speed_kmh", 30.0) or 30.0),
+                    "speed_kmh": float(courier.get("speed_kmh", 30.0) or 30.0),
                     "service_min": settings.service_time_min,
                     "start_hour": settings.shift_start_hour,
                     "solver": settings.solver_name,
                 },
             )
             if not solve_result.ok:
-                logger.warning("路径求解失败 %s: %s", vehicle_id, solve_result.error)
+                logger.warning("路径求解失败 %s: %s", courier_id, solve_result.error)
                 continue
             solved = solve_result.value
             slot_map = {key: info for key, info in slots}
@@ -91,13 +91,13 @@ class RouterAgent(Agent):
             if ordered_stops:
                 self.ctx.call_tool(
                     "graph.shortest_path",
-                    {"from_node": str(vehicle.get("start_node", "")), "to_node": ordered_stops[0]["node"]},
+                    {"from_node": str(courier.get("start_node", "")), "to_node": ordered_stops[0]["node"]},
                 )
 
             routes.append(
                 {
-                    "vehicle_id": vehicle_id,
-                    "start_node": str(vehicle.get("start_node", "")),
+                    "courier_id": courier_id,
+                    "start_node": str(courier.get("start_node", "")),
                     "ordered_nodes": [stop["node"] for stop in ordered_stops],
                     "stops": ordered_stops,
                     "order_ids": order_ids,

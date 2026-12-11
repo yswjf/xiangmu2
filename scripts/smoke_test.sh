@@ -47,7 +47,7 @@ check "场景列表可读（${COUNT} 个）" "$([ "${COUNT:-0}" -ge 10 ] && echo
 
 printf '=== 3. 创建调度运行（注入车辆故障） ===\n'
 cat > "$TMP_DIR/run.json" <<'JSON'
-{"scenario_id":"S07","anomaly":{"type":"vehicle_breakdown","target":"V02","params":{}}}
+{"scenario_id":"S07","anomaly":{"type":"courier_breakdown","target":"C02","params":{}}}
 JSON
 RUN_JSON="$(curl -s -X POST "$API/dispatch/runs" -H 'Content-Type: application/json' --data-binary "@$TMP_DIR/run.json")"
 RUN_ID="$(echo "$RUN_JSON" | json_get "['run_id']")"

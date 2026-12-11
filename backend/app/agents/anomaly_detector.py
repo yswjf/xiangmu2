@@ -22,20 +22,20 @@ class AnomalyDetectorAgent(Agent):
         :return: 执行结果
         """
         routes = self.ctx.read("routes") or []
-        estimates = {str(item.get("vehicle_id")): item for item in (self.ctx.read("estimates") or [])}
-        vehicles = {str(item.get("id")): item for item in (self.ctx.read("vehicles") or [])}
+        estimates = {str(item.get("courier_id")): item for item in (self.ctx.read("estimates") or [])}
+        couriers = {str(item.get("id")): item for item in (self.ctx.read("couriers") or [])}
         assignments = {
-            str(item.get("vehicle_id")): item for item in (self.ctx.read("assignments") or [])
+            str(item.get("courier_id")): item for item in (self.ctx.read("assignments") or [])
         }
         injected_plan = self.ctx.read("anomaly_plan") or {}
 
         anomalies: list[dict] = []
-        route_map = {str(item.get("vehicle_id")): item for item in routes}
-        for vehicle_id, vehicle in vehicles.items():
-            route = route_map.get(vehicle_id, {})
-            assignment = assignments.get(vehicle_id, {})
-            estimate = estimates.get(vehicle_id, {})
-            injected = self._injected_for(injected_plan, vehicle_id)
+        route_map = {str(item.get("courier_id")): item for item in routes}
+        for courier_id, courier in couriers.items():
+            route = route_map.get(courier_id, {})
+            assignment = assignments.get(courier_id, {})
+            estimate = estimates.get(courier_id, {})
+            injected = self._injected_for(injected_plan, courier_id)
 
             estimate_payload = {
                 "max_late_min": float(estimate.get("max_late_min", 0.0) or 0.0),
@@ -50,7 +50,7 @@ class AnomalyDetectorAgent(Agent):
                     if float(stop.get("late_min", 0.0) or 0.0) > 0
                 ],
             }
-            if injected.get("type") == "delay":
+            if injected.get("type") == "delivery_delay":
                 params = injected.get("params") or {}
                 extra = float(params.get("delay_min", 0.0) or 0.0)
                 estimate_payload["max_late_min"] = max(
@@ -60,9 +60,9 @@ class AnomalyDetectorAgent(Agent):
             result = self.ctx.call_tool(
                 "rules.check",
                 {
-                    "vehicle": {
-                        "id": vehicle_id,
-                        "capacity_kg": float(vehicle.get("capacity_kg", 0.0) or 0.0),
+                    "courier": {
+                        "id": courier_id,
+                        "capacity_kg": float(courier.get("capacity_kg", 0.0) or 0.0),
                         "load_kg": float(assignment.get("load_kg", 0.0) or 0.0),
                     },
                     "route": {"order_ids": route.get("order_ids", [])},
@@ -71,7 +71,7 @@ class AnomalyDetectorAgent(Agent):
                 },
             )
             if not result.ok:
-                logger.warning("异常规则检查失败 %s: %s", vehicle_id, result.error)
+                logger.warning("异常规则检查失败 %s: %s", courier_id, result.error)
                 continue
             for event in result.value.get("events", []):
                 event = dict(event)
@@ -94,17 +94,17 @@ class AnomalyDetectorAgent(Agent):
         )
 
     @staticmethod
-    def _injected_for(plan: dict, vehicle_id: str) -> dict:
+    def _injected_for(plan: dict, courier_id: str) -> dict:
         """取出作用于指定车辆的注入异常。
 
         :param plan: 注入计划
-        :param vehicle_id: 车辆 ID
+        :param courier_id: 车辆 ID
         :return: 注入异常字典
         """
         if not plan:
             return {}
         target = str(plan.get("target", ""))
-        if target and target != vehicle_id:
+        if target and target != courier_id:
             return {}
         return plan
 

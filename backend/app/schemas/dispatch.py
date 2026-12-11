@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 class AnomalySpec(BaseModel):
     """注入异常描述。"""
 
-    type: str = Field(min_length=1, description="异常类型：delay / vehicle_breakdown / overload / capacity_surge / insert_order")
+    type: str = Field(min_length=1, description="异常类型：delay / courier_breakdown / overload / warehouse_surge / rush_order")
     target: str = Field(default="", description="目标车辆 ID")
     params: dict = Field(default_factory=dict, description="异常参数")
 
@@ -17,7 +17,7 @@ class DispatchRunRequest(BaseModel):
 
     scenario_id: str = Field(default="default", description="场景 ID")
     order_count: int = Field(default=0, ge=0, description="覆盖订单数量")
-    vehicle_count: int = Field(default=0, ge=0, description="覆盖车辆数量")
+    courier_count: int = Field(default=0, ge=0, description="覆盖车辆数量")
     anomaly: AnomalySpec | None = Field(default=None, description="注入异常")
     harness_enabled: bool | None = Field(default=None, description="是否走 Harness 编排（False 走单 Agent 基线）")
 
@@ -73,7 +73,7 @@ class ScenarioOut(BaseModel):
     kind: str = "normal"
     description: str = ""
     order_count: int = 0
-    vehicle_count: int = 0
+    courier_count: int = 0
     anomaly: dict | None = None
 
 

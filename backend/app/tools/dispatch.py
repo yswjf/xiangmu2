@@ -25,7 +25,7 @@ def build_stops(orders: list[dict]) -> list[dict]:
     for order in orders:
         stops.append(
             {
-                "node": str(order.get("pickup_node", "")),
+                "node": str(order.get("fulfillment_node", "")),
                 "order_id": str(order.get("id", "")),
                 "kind": "pickup",
                 "tw_end": 0.0,
@@ -44,19 +44,19 @@ def build_stops(orders: list[dict]) -> list[dict]:
     return stops
 
 
-def _estimate(vehicle: dict, orders: list[dict], network) -> dict:
+def _estimate(courier: dict, orders: list[dict], network) -> dict:
     """估算某辆车承接给定订单后的到达情况。
 
-    :param vehicle: 车辆信息
+    :param courier: 车辆信息
     :param orders: 订单列表
     :param network: 路网
     :return: ETA 估算结果
     """
     return estimate_route(
         EtaEstimateParams(
-            vehicle_id=str(vehicle.get("id", "")),
-            speed_kmh=float(vehicle.get("speed_kmh", 30.0) or 30.0),
-            start_node=str(vehicle.get("start_node", "")),
+            courier_id=str(courier.get("id", "")),
+            speed_kmh=float(courier.get("speed_kmh", 30.0) or 30.0),
+            start_node=str(courier.get("start_node", "")),
             stops=[StopSpec(**stop) for stop in build_stops(orders)],
             start_hour=settings.shift_start_hour,
         ),
@@ -64,9 +64,9 @@ def _estimate(vehicle: dict, orders: list[dict], network) -> dict:
     )
 
 
-def _best_vehicle(
+def _best_courier(
     order: dict,
-    vehicles: list[dict],
+    couriers: list[dict],
     assigned: dict[str, list[dict]],
     loads: dict[str, float],
     network,
@@ -78,7 +78,7 @@ def _best_vehicle(
     """在候选车辆中挑选最优的一台。
 
     :param order: 订单
-    :param vehicles: 车辆池
+    :param couriers: 车辆池
     :param assigned: 已分配订单
     :param loads: 当前载重
     :param network: 路网
@@ -90,17 +90,17 @@ def _best_vehicle(
     """
     best: dict | None = None
     best_score: float | None = None
-    for vehicle in vehicles:
-        vehicle_id = str(vehicle["id"])
-        capacity = float(vehicle.get("capacity_kg", 0.0) or 0.0)
-        if loads[vehicle_id] + weight > capacity:
+    for courier in couriers:
+        courier_id = str(courier["id"])
+        capacity = float(courier.get("capacity_kg", 0.0) or 0.0)
+        if loads[courier_id] + weight > capacity:
             continue
-        if len(assigned[vehicle_id]) >= MAX_ORDERS_PER_VEHICLE:
+        if len(assigned[courier_id]) >= MAX_ORDERS_PER_VEHICLE:
             continue
-        load_ratio = (loads[vehicle_id] + weight) / capacity if capacity > 0 else 1.0
+        load_ratio = (loads[courier_id] + weight) / capacity if capacity > 0 else 1.0
         if load_ratio > soft_cap + 1e-9:
             continue
-        estimate = _estimate(vehicle, assigned[vehicle_id] + [order], network)
+        estimate = _estimate(courier, assigned[courier_id] + [order], network)
         delivery = next(
             (
                 item
@@ -122,16 +122,16 @@ def _best_vehicle(
         if best_score is None or score < best_score:
             best_score = score
             best = {
-                "vehicle_id": vehicle_id,
+                "courier_id": courier_id,
                 "arrival_hour": arrival,
                 "distance_km": estimate.get("total_distance_km", 0.0),
             }
     return best
 
 
-def pick_vehicle(
+def pick_courier(
     order: dict,
-    vehicles: list[dict],
+    couriers: list[dict],
     assigned: dict[str, list[dict]],
     loads: dict[str, float],
     network,
@@ -139,7 +139,7 @@ def pick_vehicle(
     """为订单选择最合适的车辆（先在留有余量的车辆里选，再放宽到硬载重上限）。
 
     :param order: 订单
-    :param vehicles: 车辆池
+    :param couriers: 车辆池
     :param assigned: 已分配订单
     :param loads: 当前载重
     :param network: 路网
@@ -149,8 +149,8 @@ def pick_vehicle(
     deadline = float(order.get("tw_end", 0.0) or 0.0)
     buffer_hours = settings.time_window_buffer_min / 60.0
     for soft_cap in (settings.surge_ratio, 1.0):
-        best = _best_vehicle(
-            order, vehicles, assigned, loads, network, deadline, buffer_hours, weight, soft_cap
+        best = _best_courier(
+            order, couriers, assigned, loads, network, deadline, buffer_hours, weight, soft_cap
         )
         if best is not None:
             return best
@@ -190,41 +190,41 @@ def reason_for(orders: list[dict]) -> str:
     return "，".join(parts)
 
 
-def assign_orders(orders: list[dict], vehicles: list[dict], network) -> dict:
+def assign_orders(orders: list[dict], couriers: list[dict], network) -> dict:
     """把订单分配给车辆。
 
     :param orders: 订单列表
-    :param vehicles: 车辆池
+    :param couriers: 车辆池
     :param network: 路网
     :return: ``{"assignments": [...], "unassigned": [...]}``
     """
-    loads = {str(vehicle["id"]): 0.0 for vehicle in vehicles}
-    assigned: dict[str, list[dict]] = {str(vehicle["id"]): [] for vehicle in vehicles}
+    loads = {str(courier["id"]): 0.0 for courier in couriers}
+    assigned: dict[str, list[dict]] = {str(courier["id"]): [] for courier in couriers}
     unassigned: list[dict] = []
 
     for order in sort_orders(orders):
-        choice = pick_vehicle(order, vehicles, assigned, loads, network)
+        choice = pick_courier(order, couriers, assigned, loads, network)
         if choice is None:
             unassigned.append(order)
             continue
-        vehicle_id = choice["vehicle_id"]
-        assigned[vehicle_id].append(order)
-        loads[vehicle_id] += float(order.get("weight_kg", 0.0) or 0.0)
+        courier_id = choice["courier_id"]
+        assigned[courier_id].append(order)
+        loads[courier_id] += float(order.get("weight_kg", 0.0) or 0.0)
 
     assignments: list[dict] = []
-    for vehicle in vehicles:
-        vehicle_id = str(vehicle["id"])
-        vehicle_orders = assigned[vehicle_id]
-        if not vehicle_orders:
+    for courier in couriers:
+        courier_id = str(courier["id"])
+        courier_orders = assigned[courier_id]
+        if not courier_orders:
             continue
         assignments.append(
             {
-                "vehicle_id": vehicle_id,
-                "order_ids": [str(item.get("id")) for item in vehicle_orders],
-                "load_kg": round(loads[vehicle_id], 1),
-                "capacity_kg": float(vehicle.get("capacity_kg", 0.0) or 0.0),
-                "stop_count": len(build_stops(vehicle_orders)),
-                "reason": reason_for(vehicle_orders),
+                "courier_id": courier_id,
+                "order_ids": [str(item.get("id")) for item in courier_orders],
+                "load_kg": round(loads[courier_id], 1),
+                "capacity_kg": float(courier.get("capacity_kg", 0.0) or 0.0),
+                "stop_count": len(build_stops(courier_orders)),
+                "reason": reason_for(courier_orders),
             }
         )
     return {"assignments": assignments, "unassigned": unassigned}
@@ -232,7 +232,7 @@ def assign_orders(orders: list[dict], vehicles: list[dict], network) -> dict:
 
 def validate_assignments(
     assignments: list[dict],
-    vehicles: list[dict],
+    couriers: list[dict],
     orders: dict[str, dict],
     network,
     checker,
@@ -240,7 +240,7 @@ def validate_assignments(
     """用确定性校验器复核载重与时间窗。
 
     :param assignments: 分派方案
-    :param vehicles: 车辆池
+    :param couriers: 车辆池
     :param orders: 订单表
     :param network: 路网
     :param checker: 工具调用回调 ``checker(name, params) -> ToolResult``
@@ -249,11 +249,11 @@ def validate_assignments(
     capacity_violations: list[str] = []
     window_violations: list[str] = []
     for assignment in assignments:
-        vehicle_id = str(assignment.get("vehicle_id", ""))
+        courier_id = str(assignment.get("courier_id", ""))
         capacity_result = checker(
             "validators.check_capacity",
             {
-                "vehicle_id": vehicle_id,
+                "courier_id": courier_id,
                 "capacity_kg": float(assignment.get("capacity_kg", 0.0) or 0.0),
                 "load_kg": float(assignment.get("load_kg", 0.0) or 0.0),
             },
@@ -261,15 +261,15 @@ def validate_assignments(
         if capacity_result.ok and not capacity_result.value.get("ok", True):
             capacity_violations.append(str(capacity_result.value.get("violation", "")))
 
-        vehicle_orders = [
+        courier_orders = [
             orders[str(order_id)]
             for order_id in assignment.get("order_ids", [])
             if str(order_id) in orders
         ]
-        if not vehicle_orders:
+        if not courier_orders:
             continue
-        vehicle = next((item for item in vehicles if str(item.get("id")) == vehicle_id), {})
-        estimate = _estimate(vehicle, vehicle_orders, network)
+        courier = next((item for item in couriers if str(item.get("id")) == courier_id), {})
+        estimate = _estimate(courier, courier_orders, network)
         window_result = checker(
             "validators.check_window",
             {
@@ -288,7 +288,7 @@ def validate_assignments(
         if window_result.ok and not window_result.value.get("ok", True):
             for violation in window_result.value.get("violations", []):
                 window_violations.append(
-                    f"{vehicle_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
+                    f"{courier_id} 订单 {violation.get('order_id')} 超时 {violation.get('late_min')} 分钟"
                 )
     return capacity_violations, window_violations
 
@@ -296,7 +296,7 @@ def validate_assignments(
 __all__ = [
     "MAX_ORDERS_PER_VEHICLE",
     "build_stops",
-    "pick_vehicle",
+    "pick_courier",
     "sort_orders",
     "reason_for",
     "assign_orders",
