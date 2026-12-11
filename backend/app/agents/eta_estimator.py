@@ -1,20 +1,17 @@
-"""EtaEstimator：计算 ETA、里程与成本。
+"""EtaEstimator：计算 ETA、里程与履约成本。
 
-所有数值由确定性工具计算，大模型只负责解释成本构成。
+所有数值由确定性工具计算（``eta.estimate`` + ``cost.calc``），
+大模型只负责解释成本构成——和 Dispatcher 一样，模型不碰数字。
 """
 from __future__ import annotations
 
 from app.agents.base import Agent, AgentResult
 from app.core.config import settings
+from app.core.prompts import ETA_ESTIMATOR as SYSTEM_PROMPT
 from app.tools.eta import merge_arrivals
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
-
-SYSTEM_PROMPT = (
-    "你是物流成本分析师。请根据给定的里程、工时与成本分项，用两三句话说明成本构成，"
-    "不要编造任何数字，只使用给定数据中出现的数值。"
-)
 
 
 class EtaEstimatorAgent(Agent):
@@ -129,20 +126,58 @@ class EtaEstimatorAgent(Agent):
             }
         )
 
+        cost_narration = self._explain_cost(total_distance, total_duration, total_cost, late_count)
         summary = (
             f"总里程 {round(total_distance, 1)} 公里，总工时 {round(total_duration, 2)} 小时，"
-            f"成本 {round(total_cost, 2)} 元，迟单 {late_count} 条"
+            f"成本 {round(total_cost, 2)} 元，迟单 {late_count} 条。{cost_narration}"
         )
         return AgentResult(
             agent=self.name,
             action=self.action,
-            payload={"estimates": estimates, "routes": merge_arrivals(routes, estimates)},
+            payload={
+                "estimates": estimates,
+                "routes": merge_arrivals(routes, estimates),
+                "summary": summary,
+            },
             writes={"estimates": estimates},
             summary=summary,
             prompt_tokens=self.ctx.prompt_tokens,
             completion_tokens=self.ctx.completion_tokens,
             llm_mock=self.ctx.llm_mock,
         )
+
+
+    # ---------- 内部 ----------
+
+    def _explain_cost(
+        self, total_distance: float, total_duration: float, total_cost: float, late_count: int
+    ) -> str:
+        """调用大模型解释成本构成（演示模式退回模板）。
+
+        模板里的每个数字都来自确定性工具输出，这样"数值接地"守卫才拦得住
+        模型自己编出来的数字。
+
+        :param total_distance: 总里程（km）
+        :param total_duration: 总工时（小时）
+        :param total_cost: 总成本（元）
+        :param late_count: 超时单量
+        :return: 成本构成说明
+        """
+        template = (
+            f"履约成本由里程成本与人力成本构成：总里程 {round(total_distance, 1)} 公里，"
+            f"总工时 {round(total_duration, 2)} 小时，合计 {round(total_cost, 2)} 元，"
+            f"其中超时订单 {late_count} 条。"
+        )
+        if self.ctx.llm_mock:
+            return template
+        text = self.ctx.llm_text(
+            [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": template},
+            ],
+            mock_content=template,
+        )
+        return text or template
 
 
 __all__ = ["EtaEstimatorAgent"]

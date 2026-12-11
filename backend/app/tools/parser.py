@@ -1,6 +1,7 @@
-"""口语订单文本的确定性抽取（无大模型参与的兜底解析器）。
+"""买家留言的确定性抽取（无大模型参与的基础解析器）。
 
-大模型不可用（演示模式）或返回垃圾数据时，用这里的规则解析器保证链路可跑通，
+这是 OrderParser 的确定性底座：节点归属靠"先出现的是发货仓、后出现的是收货点"
+的位置判定，数值靠正则抽取。模型只补充语义字段与规则解析失败时的兜底，
 每条订单都会标记 ``parse_source``（``llm`` 或 ``rule``）。
 """
 from __future__ import annotations
@@ -17,14 +18,14 @@ WEIGHT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(公斤|千克|kg|KG|斤)")
 #: 时刻短语
 TIME_RE = re.compile(r"(上午|下午|中午|晚上)?\s*([零一二两三四五六七八九十]{1,3})\s*点(半)?")
 
-#: 客户称谓
-CUSTOMER_RE = re.compile(r"^\s*([一-龥]{1,3}(?:经理|老板|主管|主任|工|总))")
+#: 买家称谓
+CUSTOMER_RE = re.compile(r"^\s*([一-龥]{1,3}(?:女士|先生|小姐|老师|同学))")
 
 #: 时间窗缺省起点（小时）
 DEFAULT_START_HOUR = 8.0
 
 #: 加急关键词
-URGENT_RE = re.compile(r"加急|紧急|急件|特急|尽快")
+URGENT_RE = re.compile(r"加急|紧急|急件|特急|尽快|特快")
 
 #: 中文数字
 CN_DIGITS: dict[str, int] = {
@@ -115,11 +116,13 @@ def extract_customer(text: str) -> str:
 
 
 def extract_nodes(text: str, nodes: dict[str, dict]) -> tuple[str, str]:
-    """按节点名在文本中的出现顺序抽取取货点与送货点。
+    """按节点名在文本中的出现顺序抽取发货仓与收货点。
+
+    位置判定：买家留言里先出现的是发货仓，后出现的是收货点。
 
     :param text: 原文
     :param nodes: 节点表 ``{节点 ID: {id, name}}``
-    :return: (取货节点 ID, 送货节点 ID)
+    :return: (发货仓节点 ID, 收货点节点 ID)
     """
     hits: list[tuple[int, str]] = []
     for node_id, node in (nodes or {}).items():
@@ -130,13 +133,13 @@ def extract_nodes(text: str, nodes: dict[str, dict]) -> tuple[str, str]:
         if position >= 0:
             hits.append((position, node_id))
     hits.sort()
-    pickup = hits[0][1] if hits else ""
+    fulfillment = hits[0][1] if hits else ""
     delivery = hits[1][1] if len(hits) > 1 else ""
-    return pickup, delivery
+    return fulfillment, delivery
 
 
 def parse_order_text(raw_text: str, nodes: dict[str, dict], order_id: str = "") -> dict:
-    """解析一条口语订单文本。
+    """解析一条买家留言。
 
     :param raw_text: 原文
     :param nodes: 节点表
@@ -150,11 +153,11 @@ def parse_order_text(raw_text: str, nodes: dict[str, dict], order_id: str = "") 
     start = times[0]["hour"] if times and "不早于" in text else DEFAULT_START_HOUR
     if deadline and start >= deadline:
         start = max(0.0, deadline - 2.0)
-    pickup, delivery = extract_nodes(text, nodes)
+    fulfillment, delivery = extract_nodes(text, nodes)
     return {
         "id": order_id,
         "customer": extract_customer(text),
-        "fulfillment_node": pickup,
+        "fulfillment_node": fulfillment,
         "delivery_node": delivery,
         "weight_kg": extract_weight(text),
         "tw_start": round(start, 2),

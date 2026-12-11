@@ -495,3 +495,29 @@ def test_repair_lateness_keeps_precedence():
     )
     for successor, predecessor in precedence.items():
         assert repaired.index(predecessor) < repaired.index(successor)
+
+
+def test_ecommerce_node_names_are_all_place_names():
+    """全部 25 个网点名都要能被 PLACE_RE 命中。
+
+    地点名守卫靠后缀正则识别"疑似地点名"，如果新语料的节点名不在后缀表里，
+    这道守卫会对新数据静默失效（模型编造的地名不再被拦截）。
+    """
+    from app.services.scenario import NODE_NAMES
+
+    for name in NODE_NAMES:
+        assert validators.PLACE_RE.search(name), f"节点名未被 PLACE_RE 命中：{name}"
+
+
+def test_ecommerce_identifier_pattern():
+    """标识符正则要认得出节点 / 配送员 / 订单，且不误伤其它串。"""
+    for token in ("N01", "N25", "C01", "C10", "SO-0001", "SO-000036"):
+        assert validators.IDENTIFIER_RE.fullmatch(token), f"未识别标识符：{token}"
+    for token in ("SOX-0001", "CC01", "N1", "ORD-0001"):
+        assert not validators.IDENTIFIER_RE.fullmatch(token), f"误识别标识符：{token}"
+
+
+def test_generic_places_are_not_flagged():
+    """通用场所词不该被地点名守卫当成"编造的地名"。"""
+    result = validators.check_identifiers("仓配中心已发货，前置仓在出库", ["N01"])
+    assert result["unknown_places"] == [], result

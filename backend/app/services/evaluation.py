@@ -69,6 +69,8 @@ class ScenarioResult:
     replan_ok: bool = False
     precedence_violations: int = 0
     order_pairs: int = 0
+    orders_total: int = 0
+    orders_llm_parsed: int = 0
 
     @property
     def grounding_ratio(self) -> float:
@@ -111,6 +113,19 @@ class ScenarioResult:
         return round(self.tool_calls_valid / self.tool_calls, 4)
 
     @property
+    def llm_adoption(self) -> float:
+        """LLM 抽取采纳率：订单里有多少条采纳了大模型的抽取结果。
+
+        演示模式（无 Key）必然是 0.00；接了真实模型后应当大于 0。
+        这是一个**可证伪**的指标——用来验证"LLM 负责解析"这句话是不是真的兑现了。
+
+        :return: 采纳比例（无订单时返回 0.0）
+        """
+        if self.orders_total <= 0:
+            return 0.0
+        return round(self.orders_llm_parsed / self.orders_total, 4)
+
+    @property
     def route_validity(self) -> float:
         """路线合法率：满足「先取货后送货」的订单对占比。
 
@@ -140,6 +155,7 @@ class ChainMetrics:
     avg_duration_ms: float = 0.0
     approval_rate: float = 1.0
     route_validity: float = 1.0
+    llm_adoption: float = 0.0
     details: list[ScenarioResult] = field(default_factory=list)
 
 
@@ -218,6 +234,10 @@ def _harness_result(
             if delivery < pickup:
                 precedence_violations += 1
 
+    orders = blackboard.read("orders") or []
+    orders_total = len(orders)
+    orders_llm_parsed = sum(1 for item in orders if str(item.get("parse_source", "")) == "llm")
+
     replan_types = {"reassign", "split", "reroute"}
     replan_needed = any(
         str(item.get("action_type", "")) in replan_types
@@ -247,6 +267,8 @@ def _harness_result(
         replan_ok=replan_needed and outcome.replans >= 1 and outcome.status == "done",
         precedence_violations=precedence_violations,
         order_pairs=order_pairs,
+        orders_total=orders_total,
+        orders_llm_parsed=orders_llm_parsed,
     )
 
 
@@ -344,6 +366,12 @@ def _aggregate(chain: str, results: list[ScenarioResult]) -> ChainMetrics:
         round(1.0 - sum(item.precedence_violations for item in results) / total_pairs, 4)
         if total_pairs
         else 1.0
+    )
+    total_orders = sum(item.orders_total for item in results)
+    metrics.llm_adoption = (
+        round(sum(item.orders_llm_parsed for item in results) / total_orders, 4)
+        if total_orders
+        else 0.0
     )
     return metrics
 
@@ -465,6 +493,20 @@ def render_markdown(result: dict) -> str:
             baseline_text = "n/a（无工具调用）"
             diff_text = "—"
         lines.append(f"| {label} | {target} | {harness_text} | {baseline_text} | {diff_text} |")
+    lines.append("")
+
+    lines.append("### 补充指标（不参与 CI 门禁）")
+    lines.append("")
+    lines.append("| 指标 | 说明 | Harness 链路 | 单 Agent 基线 |")
+    lines.append("| --- | --- | --- | --- |")
+    harness_adoption = harness.llm_adoption if harness else None
+    baseline_adoption = baseline.llm_adoption if baseline else None
+    lines.append(
+        "| LLM 抽取采纳率 | 订单中采纳大模型抽取结果的比例；演示模式必然为 0.00，"
+        "接了真实模型后应当大于 0 | "
+        f"{'—' if harness_adoption is None else f'{harness_adoption:.4f}'} | "
+        f"{'—' if baseline_adoption is None else f'{baseline_adoption:.4f}'} |"
+    )
     lines.append("")
 
     lines.append("## 二、单场景明细")
