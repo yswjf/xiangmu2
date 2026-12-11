@@ -384,7 +384,10 @@ def run_scenario(scenario: dict, chain: str) -> ScenarioResult:
     :return: 场景结果
     """
     data = build_scenario(scenario)
-    run_id = f"eval-{chain}-{data.id}"
+    # run_id 里带上模式标记：演示模式与真实模型跑同一个场景时会互相覆盖
+    # trace_steps / orders 行，事后查库就分不清哪些是真实模型留下的证据。
+    mode = "mock" if AgentLLM().mock else "llm"
+    run_id = f"eval-{chain}-{mode}-{data.id}"
     if chain == BASELINE:
         from app.services.single_agent import run_single_agent
 
