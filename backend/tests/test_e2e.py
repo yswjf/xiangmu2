@@ -280,3 +280,49 @@ def test_default_scenario_orders_are_parsed_accurately():
         assert item["tw_end"] == pytest.approx(expected["tw_end"])
         assert item["priority"] == expected["priority"]
         assert item["customer"] == expected["customer"]
+
+
+def test_customer_message_is_a_message_not_an_instruction(tmp_path):
+    """买家通知话术必须是成品文案，不能是给模型的指令。
+
+    这条守护一个曾经出现过的真实回归：把"让模型解释"抽成基类方法后，
+    演示模式把**用户消息**当成了降级文案直接返回，界面上的"买家通知话术"
+    卡片显示的是"异常类型 courier_breakdown，买家 王女士，请写一条通知话术。"
+    ——一句指令。之所以没被数值接地守卫发现，是因为那句话里没有任何数字。
+    """
+    factory = _make_session_factory(tmp_path)
+    context = _make_context("run-copy", factory)
+
+    def gate(action: dict) -> dict:
+        return {"decision": "approve", "approved_by": "测试审批人", "reason": ""}
+
+    Supervisor(context, _breakdown_scenario(), human_gate=gate).run()
+
+    actions = context.read("actions") or []
+    messages = [str(item.get("customer_message", "")) for item in actions]
+    messages = [item for item in messages if item]
+    assert messages, "异常场景应生成买家通知话术"
+    for message in messages:
+        assert "请写一条通知话术" not in message, message
+        assert "异常类型" not in message, message
+        assert "您好" in message, message
+        # 成品话术里应带上订单号与配送员编号，说明确实引用了业务数据
+        assert "SO-" in message, message
+
+
+def test_resolver_rationale_is_not_an_instruction(tmp_path):
+    """处置理由同样不能退化成给模型的指令。"""
+    factory = _make_session_factory(tmp_path)
+    context = _make_context("run-rationale", factory)
+
+    def gate(action: dict) -> dict:
+        return {"decision": "approve", "approved_by": "测试审批人", "reason": ""}
+
+    Supervisor(context, _breakdown_scenario(), human_gate=gate).run()
+
+    for action in context.read("actions") or []:
+        rationale = str(action.get("rationale", ""))
+        if not rationale:
+            continue
+        assert "请润色以下理由" not in rationale, rationale
+        assert "处置参数" not in rationale, rationale

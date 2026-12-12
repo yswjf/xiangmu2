@@ -170,9 +170,9 @@ cp .env.example .env
 python backend/scripts/generate_data.py
 
 # 2) 启动服务
-cd backend && python -m uvicorn app.main:app --port 8000
-#    或：docker compose up -d --build        # 容器端口 8010
-# 浏览器打开 http://127.0.0.1:8000/（Docker 则为 http://127.0.0.1:8010/）
+cd backend && python -m uvicorn app.main:app --port 8030
+#    或：docker compose up -d --build        # 容器端口 8030
+# 浏览器打开 http://127.0.0.1:8030/（单端口：前端与 API 同源，不必再开第二个地址）
 
 # 3) 跑一次完整调度 + 异常闭环（控制台打印轨迹）
 python backend/scripts/run_demo.py --scenario S07 --approve
@@ -203,7 +203,7 @@ node scripts/ui_check.mjs
 | 现象 | 原因与处理 |
 | --- | --- |
 | 拉镜像超时 | `BASE_IMAGE` 设为 `docker.m.daocloud.io/library/python:3.12-slim`（compose 已默认）；`PGVECTOR_IMAGE` 同理 |
-| 端口冲突 | `API_PORT`（默认 8010）、`WEB_PORT`（默认 8020）、`PGVECTOR_PORT`（默认 5433）均可覆盖，与其它项目错开 |
+| 端口冲突 | `API_PORT`（默认 8030）、`WEB_PORT`（默认 8040）、`PGVECTOR_PORT`（默认 5434）均可覆盖，与其它项目错开 |
 | 案例库显示"本地向量" | pgvector 未连上（容器未起或连不上），会自动退回本地向量检索，功能不受影响；`GET /api/v1/cases/backend` 可查后端 |
 | 回答是演示提示 | 未配置 `LLM_API_KEY`，工具链与编排照常工作，只是模型输出被降级 |
 | 前端连不上后端 | 独立部署时改 `web/config.js` 的 `apiBase`（或 `index.html` 的 `<meta name="api-base">`），并让后端放开 `CORS_ORIGINS` |
@@ -220,8 +220,18 @@ node scripts/ui_check.mjs
 | 网络 | `ecom-fulfillment_default` | `mfg-qc-rag_mfgqc` |
 | 容器 | `ecom-fulfillment-api` / `-web` / `-pgvector` | `mfgqc-api` 等 |
 | 镜像 | `ecom-fulfillment-api:latest` / `-web` | `mfg-qc-api:latest` |
-| 宿主端口 | **8010**（API）、**8020**（前端）、**5433**（pgvector） | 8000 / 8080 / 5432 |
+| 宿主端口 | **8030**（API + 前端，单端口）、**8040**（独立前端）、**5434**（pgvector） | 8000 / 8080 / 5432 |
 | 数据卷 | `ecom-fulfillment-data`、`-reports`、`-pgdata` | `mfg-qc-rag_pgdata` 等 |
+
+**单端口演示**：api 服务把前端静态资源直接托管在 `/`（`main.py` 里 `app.mount("/", StaticFiles(...))`），
+所以起来之后**只需要开一个地址**：
+
+| 地址 | 内容 |
+| --- | --- |
+| <http://127.0.0.1:8030/> | **前端演示画面**（履约控制台 / 配送网络路线图 / Agent 轨迹时间线 / 人工审批条 / 复盘报告 / 买家话术 / 历史案例库） |
+| <http://127.0.0.1:8030/api/v1/health> | 后端健康检查（db / llm / harness / solver） |
+| <http://127.0.0.1:8030/docs> | 后端接口文档（Swagger UI，18 条路径） |
+| <http://127.0.0.1:8040/> | 同一份前端的独立 nginx 部署（可选） |
 
 ```bash
 docker compose up -d --build     # 构建并启动全部服务
@@ -234,7 +244,8 @@ docker compose down -v            # 停止并删除数据卷
 # 换基础镜像：BASE_IMAGE=python:3.12-slim docker compose build
 ```
 
-冒烟测试指向容器端口：`BASE_URL=http://127.0.0.1:8010 bash scripts/smoke_test.sh`。
+冒烟测试指向容器端口：`BASE_URL=http://127.0.0.1:8030 bash scripts/smoke_test.sh`。
+**单端口演示**：容器起来后直接打开 <http://127.0.0.1:8030/> 即可——API 在 `/api/v1` 下，前端由 API 进程直接托管在 `/`，两者同源，不需要再开第二个地址。
 
 ---
 

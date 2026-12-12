@@ -123,7 +123,9 @@ class ResolverAgent(Agent):
     def _explain(self, rationale: str, params: dict) -> str:
         """调用大模型润色处置理由（演示模式使用模板）。"""
         return self.explain(
-            SYSTEM_PROMPT, f"处置参数 {params}，请润色以下理由：{rationale}"
+            SYSTEM_PROMPT,
+            f"处置参数 {params}，请润色以下理由：{rationale}",
+            rationale,
         )
 
     def _customer_message(self, anomaly: dict, params: dict) -> str:
@@ -138,7 +140,9 @@ class ResolverAgent(Agent):
             f"需要调整，已安排配送员 {target} 接续处理，我们会持续跟进并第一时间同步进展。"
         )
         return self.explain(
-            SYSTEM_PROMPT, f"异常类型 {anomaly.get('type')}，买家 {customer}，请写一条通知话术。"
+            SYSTEM_PROMPT,
+            f"异常类型 {anomaly.get('type')}，买家 {customer}，请写一条通知话术。",
+            template,
         )
 
 
