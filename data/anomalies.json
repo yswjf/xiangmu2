@@ -1,0 +1,74 @@
+{
+  "templates": [
+    {
+      "type": "delivery_delay",
+      "name": "配送超时",
+      "severity": "medium",
+      "description": "预计送达时间超出订单承诺时效，需要改派或通知买家。",
+      "thresholds": {
+        "delay_min": 20
+      },
+      "suggested_actions": [
+        "notify",
+        "reassign"
+      ],
+      "default_rationale": "到达时间已超出承诺时效，先通知买家并评估改派可行性。"
+    },
+    {
+      "type": "courier_breakdown",
+      "name": "配送员运力中断",
+      "severity": "high",
+      "description": "配送员途中配送员故障或临时缺勤，剩余订单需要重新分配。",
+      "thresholds": {
+        "affected_orders_min": 1
+      },
+      "suggested_actions": [
+        "reassign",
+        "escalate"
+      ],
+      "default_rationale": "运力无法继续执行，需把未完成订单改派给其他配送员。"
+    },
+    {
+      "type": "overload",
+      "name": "揽收超载",
+      "severity": "high",
+      "description": "分配给配送员的包裹总重超过额定载重，属于硬约束违规。",
+      "thresholds": {
+        "ratio": 1.0
+      },
+      "suggested_actions": [
+        "reassign",
+        "split"
+      ],
+      "default_rationale": "揽收量超出额定载重，必须拆单或改派。"
+    },
+    {
+      "type": "warehouse_surge",
+      "name": "出库产能见顶",
+      "severity": "medium",
+      "description": "配送员揽收率接近上限，继续加单将直接超载。",
+      "thresholds": {
+        "ratio": 0.9
+      },
+      "suggested_actions": [
+        "split",
+        "notify"
+      ],
+      "default_rationale": "揽收率接近上限，加单需拆单或延后处理。"
+    },
+    {
+      "type": "rush_order",
+      "name": "大促临时加单",
+      "severity": "low",
+      "description": "履约过程中新增订单，需要插入现有配送路线。",
+      "thresholds": {
+        "max_insert": 3
+      },
+      "suggested_actions": [
+        "reroute",
+        "notify"
+      ],
+      "default_rationale": "新增订单可插入现有路线，需重算 ETA 与成本。"
+    }
+  ]
+}

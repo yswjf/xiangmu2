@@ -1,0 +1,22 @@
+# 统一以 LF 存入仓库：Docker 镜像里的 shell 脚本若为 CRLF 会执行失败
+* text=auto eol=lf
+
+*.py    text eol=lf
+*.js    text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.txt   text eol=lf
+*.ini   text eol=lf
+*.csv   text eol=lf
+*.sh    text eol=lf
+Dockerfile      text eol=lf
+.dockerignore  text eol=lf
+Makefile        text eol=lf
+
+*.png binary
+*.jpg binary
+*.docx binary

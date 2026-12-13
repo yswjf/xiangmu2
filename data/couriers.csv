@@ -1,0 +1,11 @@
+id,capacity_kg,speed_kmh,start_node,courier_name,status
+C01,1400.0,31.0,N10,张伟,idle
+C02,2100.0,58.0,N02,李娜,idle
+C03,2100.0,36.0,N22,王强,idle
+C04,1700.0,51.0,N04,刘洋,idle
+C05,2100.0,54.0,N18,陈磊,idle
+C06,2300.0,49.0,N24,赵敏,idle
+C07,1400.0,59.0,N08,周涛,idle
+C08,1500.0,55.0,N06,吴静,idle
+C09,2300.0,30.0,N06,徐勇,idle
+C10,2000.0,55.0,N14,孙鹏,idle
